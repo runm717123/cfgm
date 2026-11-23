@@ -1,0 +1,127 @@
+# Feature Specification: Config Manager MVP
+
+**Feature Branch**: `main` (current branch)
+
+**Created**: 2026-11-24
+
+**Status**: Draft
+
+**Input**: [Config Manager project brief](../../docs/plan.md)
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Discover and browse configuration files (Priority: P1)
+
+As a terminal user, I want to see the configuration files already present on my machine so I can find them without memorizing their locations.
+
+**Why this priority**: Automatic discovery delivers the core value on the first launch.
+
+**Independent Test**: Start with known files in standard locations and use the keyboard to select an application, select one of its files, and verify the path shown.
+
+**Acceptance Scenarios**
+
+1. **Given** files for the five built-in applications in their standard locations, **when** the user launches Config Manager, **then** each application with a discovered file appears with that file under it.
+2. **Given** an application with multiple discovered files, **when** the user selects the application, **then** each file is listed and can be selected independently.
+3. **Given** a mixture of missing, unreadable, and safely readable candidates, **when** discovery runs, **then** missing files are skipped, access problems are reported, and readable files remain available.
+4. **Given** an existing file linked from a known path and a separate broken or cyclic link, **when** discovery runs, **then** the valid file can be opened and the broken or cyclic link cannot block discovery.
+5. **Given** no matching files, **when** the user launches the tool, **then** it shows an empty state with guidance for adding a custom path.
+
+---
+
+### User Story 2 - Find and preview configuration files (Priority: P2)
+
+As a terminal user, I want to find a configuration by typing part of its name and preview it so I can verify that I have the right file before editing.
+
+**Why this priority**: Search and preview help users identify the right file when an application has several configurations.
+
+**Independent Test**: Load a set of discovered files, find one with a non-contiguous search term, and inspect its contents using the keyboard.
+
+**Acceptance Scenarios**
+
+1. **Given** several applications and files, **when** the user enters a query with non-contiguous characters from an application name or filename, **then** matching entries are selectable and a filename match identifies its owning application.
+2. **Given** a query with no matches, **when** the user clears it, **then** the unfiltered list returns.
+3. **Given** a readable file in a supported preview format, **when** the user selects it, **then** its current contents appear with syntax highlighting. A readable text file of an unrecognized format appears as plain text.
+4. **Given** the user navigates by keyboard and then resizes the terminal, **when** the layout changes, **then** the selected item is preserved and the user can still access each panel and see the available shortcuts.
+
+---
+
+### User Story 3 - Edit a configuration in a preferred editor (Priority: P3)
+
+As a terminal user, I want to open the selected file in my editor and see changes made elsewhere so I can work with the file's original contents and current state.
+
+**Why this priority**: Editing lets users act on a file after locating and inspecting it.
+
+**Independent Test**: Open an existing file in a configured editor, save a change, and verify that the preview reflects the saved contents. Repeat with a separate external edit while the preview is open.
+
+**Acceptance Scenarios**
+
+1. **Given** both editor preferences are set, **when** the user requests an edit, **then** the selected file opens in the `VISUAL` editor. When only `EDITOR` is set, that editor opens. When neither is set, a platform-appropriate fallback opens or the tool explains how to configure an editor if it is unavailable.
+2. **Given** an editor launch fails, **when** the user returns to Config Manager, **then** a dismissible dialog explains the failure and the file contents remain unchanged.
+3. **Given** the selected file is open for preview, **when** another process saves it in place or replaces it at the same path, **then** the preview displays the updated contents without a restart.
+4. **Given** a file containing comments and formatting, **when** the user previews it or closes the editor without saving, **then** Config Manager leaves the original file contents unchanged.
+
+---
+
+### User Story 4 - Add custom configurations (Priority: P3)
+
+As a terminal user, I want Config Manager to recognize a tool or file stored outside its default locations so I can manage it alongside the built-in configurations.
+
+**Why this priority**: Custom entries cover nonstandard installations and applications outside the built-in catalog.
+
+**Independent Test**: Add a custom application with two paths and add a custom path to a built-in application. Relaunch and verify that all three readable files are listed under the intended applications.
+
+**Acceptance Scenarios**
+
+1. **Given** a custom application definition with two readable files, **when** the user starts Config Manager, **then** both files are discoverable under that custom application.
+2. **Given** a built-in application and an additional readable file outside the standard locations, **when** the user registers the path under that application and relaunches, **then** the standard and custom files are both available.
+3. **Given** a malformed custom definition alongside valid entries, **when** the tool reads the catalog, **then** it identifies the invalid definition and continues to show valid results.
+
+### Edge Cases
+
+- A selected file that is deleted or becomes unreadable shows its new status in place of stale contents. The user can continue browsing.
+- Discovery never descends through an entire home directory. A matching filename outside known or explicitly registered paths is ignored.
+- An absolute path containing spaces is passed to the editor as one file path.
+- A terminal too small to show useful content displays resize guidance while keeping an exit shortcut available.
+- A user can dismiss error and confirmation dialogs by keyboard. Cancelling a confirmation leaves the selected file unchanged.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001**: Config Manager MUST discover existing configurations for Codex, OpenCode, Git, Fish, and Neovim. On Unix-like systems, supported default examples include `~/.codex/config.toml`, `~/.config/opencode/opencode.json`, `~/.gitconfig`, `~/.config/fish/config.fish`, and `~/.config/nvim/init.lua`.
+- **FR-002**: Discovery MUST check known locations under the user's home directory, honor XDG configuration location conventions where applicable, and check applicable platform-specific locations, including Windows AppData. It MUST use known or explicitly registered paths and avoid a recursive home scan.
+- **FR-003**: The application catalog MUST accept declarative user definitions for custom applications and explicit paths for existing applications. Each application MUST support multiple file paths. Definitions MUST be reusable across launches and invalid entries MUST be reported without blocking valid entries.
+- **FR-004**: Missing candidates MUST be skipped. Inaccessible candidates MUST be reported without interrupting the rest of discovery. Symbolic links MUST be usable only when their target resolves to an accessible regular file. Broken or cyclic links MUST be skipped without a hang.
+- **FR-005**: The terminal interface MUST provide focusable application, file, and preview panels, clearly highlight selection and focus, and use a consistent dark style with readable text. It MUST adapt to terminal resizing and preserve the active selection while it remains available.
+- **FR-006**: Users MUST be able to switch panel focus, navigate, search, preview, request editing, dismiss dialogs, and exit using the keyboard. The interface MUST provide Vim-style navigation and display shortcuts for available actions.
+- **FR-007**: Search MUST match application names and filenames using fuzzy matching that supports non-contiguous character matches. Users MUST be able to select a result, see its application, and clear the query to restore browsing.
+- **FR-008**: The preview MUST show the selected file's current contents and provide syntax highlighting for TOML, JSON, Git configuration, Fish, and Lua. Other readable text files MUST have a plain-text preview.
+- **FR-009**: An explicit edit request MUST open the selected file using `VISUAL`, then `EDITOR` if `VISUAL` is unset or empty, then a platform-appropriate fallback if neither preference is set. A selection with spaces in its path MUST open as one file. Editor launch failures MUST be explained in a dismissible dialog.
+- **FR-010**: Config Manager MUST detect updates, replacements, and removal of the selected file while open and reflect the current contents or availability in the preview without a restart.
+- **FR-011**: Discovery, browsing, preview, and external-change detection MUST leave configuration files unchanged. Config Manager MUST pass the original file to the editor without rewriting its formatting or comments. Any destructive operation offered inside Config Manager MUST require an explicit confirmation in a modal that identifies the operation and target. Cancel MUST leave the file unchanged.
+- **FR-012**: The MVP MUST support Linux, macOS, and Windows under a standard user account. Missing files, permission problems, invalid catalog entries, and editor failures MUST leave the user able to continue or exit normally.
+- **FR-013**: Project documentation MUST explain how to build, test, and run Config Manager, configure an editor, and add a custom application or path.
+
+### Key Entities *(include if feature involves data)*
+
+- **Application definition** — an application name and one or more known or user-defined configuration paths.
+- **Discovered configuration file** — an existing configuration associated with an application, identified to the user by its path and current availability.
+- **Editor preference** — the user's preferred editor, used in a defined order with a platform fallback.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: On each supported operating system, a standard user can discover 100% of the present, readable built-in fixture files at supported paths on first launch without manual registration.
+- **SC-002**: In a usability check with at least five terminal users, at least 80% can find a named configuration using fuzzy search, preview it, and open it in an editor by keyboard within 60 seconds on their first attempt.
+- **SC-003**: On each supported operating system, median time from launch to a responsive application list is at most 1 second across 10 launches against a local fixture with the five built-in and 20 custom files under normal system load.
+- **SC-004**: In acceptance checks on all three supported operating systems, the selected preview reflects an external edit, replacement, or removal within 2 seconds in every trial on a local filesystem.
+- **SC-005**: In all acceptance checks for launch, browsing, preview, search, and editor launch failure, inspected file content stays byte-for-byte unchanged.
+- **SC-006**: On each supported operating system, Config Manager uses at most 100 MiB of resident memory after 30 seconds of idle browsing with the startup fixture and no external editor open.
+
+## Assumptions
+
+- The MVP is local and single-user. Command execution for editing depends on an installed editor, and discovery and editing depend on the current user's filesystem permissions.
+- Custom paths refer to specific files. Managing or editing configuration values within Config Manager, creating or deleting configuration files, and remote configurations are outside the MVP. Mouse input is optional.
+- The startup, idle memory, preview-update, and usability thresholds are initial targets selected for this specification.
+- Technology choices remain in the source brief for implementation planning. The project constitution applies, and discovery and catalog behavior require automated tests. Cross-component behaviors such as editor launch and external changes require coverage through the supported entry point.
