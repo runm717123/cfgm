@@ -1,0 +1,41 @@
+# Research — Config Manager MVP
+
+## Toolchain and terminal UI
+
+**Decision** — Bootstrap with Go 1.27.4 and use the stable v2 Charm modules together: Bubble Tea v2.1.3, Bubbles v2.2.2, and Lip Gloss v2.1.1. Pin tested dependencies in `go.mod` and `go.sum`. Use Bubble Tea messages for file-operation results and window changes, Bubbles for keyboard input and scrolling, and Lip Gloss for focus and layout. Keep the logical selection independent of terminal dimensions. [Go release history](https://go.dev/doc/devel/release), [Charm v2 release](https://charm.land/blog/v2/), [Bubble Tea v2.1.3](https://github.com/charmbracelet/bubbletea/releases/tag/v2.1.3), [Bubbles v2.2.2](https://github.com/charmbracelet/bubbles/releases/tag/v2.2.2), [Lip Gloss v2.1.1](https://github.com/charmbracelet/lipgloss/releases/tag/v2.1.1)
+
+**Rationale** — The brief selects these libraries. The v2 family works together and supplies the model, input, viewport, and styling needed for the three panels.
+
+**Alternatives considered** — A custom terminal renderer or a mixed v1/v2 stack would introduce terminal and compatibility work for the same scope.
+
+## Built-in discovery
+
+**Decision** — Use the finite, per-app platform matrix in the [discovery contract](contracts/discovery.md). Treat a nonempty absolute `XDG_CONFIG_HOME` as the XDG root where specified. Keep the normalized candidate path as the displayed identity and resolve links when checking the target. Skip missing, broken, or cyclic candidates. Check that the resolved target is regular and readable before listing it. [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/), [Codex config](https://learn.chatgpt.com/docs/config-file/config-basic), [OpenCode config](https://opencode.ai/docs/config/), [Git config files](https://git-scm.com/docs/git-config#FILES), [Git for Windows AppData handling](https://github.com/git-for-windows/git/pull/5030), [Fish config files](https://fishshell.com/docs/current/language.html#configuration-files), [Fish on Windows](https://fishshell.com/#windows), [Neovim paths](https://neovim.io/doc/user/starting/), [Neovim path resolution source](https://github.com/neovim/neovim/blob/master/src/nvim/os/stdpaths.c)
+
+**Rationale** — The matrix gives each platform a testable baseline and lets discovery run without installed application binaries. Stable candidate paths allow a preview selection to survive replacement at the same location.
+
+**Alternatives considered** — Probing application binaries adds installation and startup dependencies. Recursive walking adds unbounded work and contradicts the spec. Deduplicating through a resolved target would hide separate registered paths that the user can select independently.
+
+## Shared catalog storage and updates
+
+**Decision** — Use `cfgm/config.yml` under the native user configuration directory. Use the XDG home default on Linux if its override is relative. Declare user entries in one YAML document and use `go.yaml.in/yaml/v3` v3.0.6 to validate entries individually and retain unrelated YAML nodes during app edits. Refuse to save a structurally unreadable document. Compare the catalog with the loaded snapshot before publishing a UI edit. Write, sync, and close a temporary sibling before replacing the file, preserve existing Unix permissions and use owner-only permissions on first creation. Treat failures as explicit save errors and leave the previous in-memory view in place. Verify replacement on Windows directly, where Go's rename lacks a general atomicity guarantee. [Go user configuration directories](https://pkg.go.dev/os#UserConfigDir), [YAML node API](https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.6#Node), [Go rename semantics](https://pkg.go.dev/os#Rename)
+
+**Rationale** — A single platform-native location makes first-run guidance unambiguous and fits the user's example of an editable YAML file. Entry-level validation isolates bad definitions. Comparing the saved bytes catches external changes that happened before the check. The local single-user contract makes an additional synchronization service unnecessary.
+
+**Alternatives considered** — A fixed `~/cfgm/config.yml` on every OS would bypass native per-user directories. Direct truncation risks losing the original catalog on failed writes. A database would make external catalog editing harder.
+
+## Search and preview
+
+**Decision** — Use sahilm/fuzzy v0.1.3 over application names and filenames. Carry the owning application ID and path through every result, using a stable tie break. Use Chroma v2.27.0 with explicit lexer selection for TOML, JSON, Fish, and Lua and its INI lexer for Git config. Verify Git section, key, value, and comment styles with fixtures. Use text fallback for unknown formats. Generate terminal styling after escaping control characters from file content and display paths. Read and render only the selected file, loading large previews in bounded pages. [sahilm/fuzzy source](https://github.com/sahilm/fuzzy/tree/v0.1.3), [Chroma v2.27.0](https://github.com/alecthomas/chroma/tree/v2.27.0), [Git configuration syntax](https://git-scm.com/docs/git-config#_syntax)
+
+**Rationale** — The fuzzy package provides the subsequence behavior from the brief. A maintained lexer library handles the documented formats with one dependency. Paging keeps disk and rendering work tied to the selected preview and bounds memory use.
+
+**Alternatives considered** — Custom fuzzy scoring and a separate lexer for each language add code and test burden. Keeping every file's rendered contents in memory scales with all discovered files.
+
+## Editor and external changes
+
+**Decision** — Run the selected editor directly with the selected absolute path as one argument and hand the terminal over via Bubble Tea `ExecProcess`. Resolve `VISUAL`, `EDITOR`, then `vi` on Linux/macOS or `notepad.exe` on Windows. Refresh the selected file on return. Use fsnotify v1.10.1 on the selected path's parent and the resolved target's parent when different. Filter and coalesce relevant filesystem events, revalidate selection and access before reading, ignore stale work from previous selections, and re-establish lost watches. While a watch is unavailable, check the selected path once a second and attempt to restore the watch. [Bubble Tea ExecProcess](https://pkg.go.dev/charm.land/bubbletea/v2#ExecProcess), [Go command execution](https://pkg.go.dev/os/exec#Command), [fsnotify watch guidance](https://github.com/fsnotify/fsnotify/tree/v1.10.1#watching-a-file-doesnt-work-well)
+
+**Rationale** — Direct execution preserves paths containing spaces. Watching parents covers save-by-replacement, which changes the underlying file object. Watching only the selected path and its target keeps work bounded. A one-second fallback leaves room for UI refresh under the two-second acceptance threshold.
+
+**Alternatives considered** — A shell adds quoting and shell interpretation to a single editor invocation. Watching the file object misses replacement by rename. Watching or polling every known path adds work irrelevant to the open preview.

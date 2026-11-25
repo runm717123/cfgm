@@ -1,0 +1,25 @@
+# Terminal interface contract
+
+## Launch and browse
+
+Run `cfgm` in an interactive terminal. It discovers configured paths and opens focusable application, file, and preview panels. Visible help shows the shortcuts available in the current panel or dialog. A narrow terminal can show one focused panel at a time while preserving selection and panel access. Below the usable size the app shows resize guidance and an exit shortcut.
+
+| Action | Keyboard behavior |
+|---|---|
+| Focus another panel | `Tab` or `Shift+Tab` |
+| Move selection or scroll preview | `j` and `k`, or the arrow keys |
+| Search applications and filenames | `/` enters search. Results identify the owning application. Use arrows to navigate results and `Enter` to select. `Esc` clears search and returns to browsing. |
+| Edit selected configuration file | `e` from browsing |
+| Manage the catalog | `c` opens the catalog screen |
+| Dismiss or cancel | `Esc` closes the current dialog or leaves the catalog screen. It cancels a confirmation without applying the change. |
+| Exit | `q` from browsing. An exit shortcut remains visible in the resize state. |
+
+In the catalog screen, offer `a` to add, `e` to edit, and `d` to remove. Use a keyboard form to select a built-in application or enter a custom application's ID and name, and to enter or edit its paths. Show the save and cancel actions in the form. Printable characters in text inputs are input text. The catalog is usable even when no configuration files are discovered.
+
+## Preview and editing
+
+- Preview uses syntax highlighting for `.toml`, `.json`, `.fish`, `.lua`, and Git configuration files. Recognize Git's built-in paths and use Git configuration highlighting for paths registered under Git when no other supported extension identifies the format. Other readable text uses plain text. Missing and inaccessible selections show their status in place of stale contents.
+- Search matches non-contiguous characters in application names or filenames. Clearing search restores the unfiltered applications. A query with no results shows an empty result state.
+- The edit shortcut runs the executable named by nonempty `VISUAL`, then nonempty `EDITOR` if `VISUAL` is unset or empty. With neither set, it tries `vi` on Linux and macOS or `notepad.exe` on Windows. Each preference names one executable or an executable path. Config Manager passes the original absolute file path as one argument.
+- Editor launch or process failure returns the user to a dismissible error in the terminal UI. If the fallback is unavailable, the error explains how to set `VISUAL` or `EDITOR`.
+- Config Manager refreshes the selected preview on editor return and when an external process changes, replaces, or removes the selected file.

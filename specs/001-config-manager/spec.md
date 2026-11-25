@@ -8,6 +8,12 @@
 
 **Input**: [Config Manager project brief](../../docs/plan.md)
 
+## Clarifications
+
+### Session 2026-11-26
+
+- Q: How should users register a custom application or configuration file path in the MVP? → A: Users can add, edit, and remove entries in the same persistent catalog file inside or outside Config Manager. Saved changes take effect after relaunch. `~/cfgm/config.yml` is an example catalog path.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Discover and browse configuration files (Priority: P1)
@@ -24,7 +30,7 @@ As a terminal user, I want to see the configuration files already present on my 
 2. **Given** an application with multiple discovered files, **when** the user selects the application, **then** each file is listed and can be selected independently.
 3. **Given** a mixture of missing, unreadable, and safely readable candidates, **when** discovery runs, **then** missing files are skipped, access problems are reported, and readable files remain available.
 4. **Given** an existing file linked from a known path and a separate broken or cyclic link, **when** discovery runs, **then** the valid file can be opened and the broken or cyclic link cannot block discovery.
-5. **Given** no matching files, **when** the user launches the tool, **then** it shows an empty state with guidance for adding a custom path.
+5. **Given** no matching files, **when** the user launches the tool, **then** it shows an empty state with guidance for adding a custom path to the user catalog.
 
 ---
 
@@ -68,13 +74,14 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 
 **Why this priority**: Custom entries cover nonstandard installations and applications outside the built-in catalog.
 
-**Independent Test**: Add a custom application with two paths and add a custom path to a built-in application. Relaunch and verify that all three readable files are listed under the intended applications.
+**Independent Test**: Add a custom application with two paths by editing the user catalog externally. Relaunch, then use Config Manager to add a custom path to a built-in application. Relaunch again and verify that all three readable files are listed under the intended applications.
 
 **Acceptance Scenarios**
 
-1. **Given** a custom application definition with two readable files, **when** the user starts Config Manager, **then** both files are discoverable under that custom application.
-2. **Given** a built-in application and an additional readable file outside the standard locations, **when** the user registers the path under that application and relaunches, **then** the standard and custom files are both available.
+1. **Given** the user saves a custom application definition with two readable files by editing the user catalog outside Config Manager, **when** the user relaunches Config Manager, **then** both files are discoverable under that custom application.
+2. **Given** a built-in application and an additional readable file outside the standard locations, **when** the user adds the path under that application from inside Config Manager and relaunches, **then** the standard and custom files are both available and the added path is saved in the same user catalog file.
 3. **Given** a malformed custom definition alongside valid entries, **when** the tool reads the catalog, **then** it identifies the invalid definition and continues to show valid results.
+4. **Given** saved custom registrations, **when** the user changes a registered path and removes a custom application from inside Config Manager, **then** after relaunch the new path is listed, the removed application is absent, and the underlying configuration files remain unchanged.
 
 ### Edge Cases
 
@@ -90,7 +97,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 
 - **FR-001**: Config Manager MUST discover existing configurations for Codex, OpenCode, Git, Fish, and Neovim. On Unix-like systems, supported default examples include `~/.codex/config.toml`, `~/.config/opencode/opencode.json`, `~/.gitconfig`, `~/.config/fish/config.fish`, and `~/.config/nvim/init.lua`.
 - **FR-002**: Discovery MUST check known locations under the user's home directory, honor XDG configuration location conventions where applicable, and check applicable platform-specific locations, including Windows AppData. It MUST use known or explicitly registered paths and avoid a recursive home scan.
-- **FR-003**: The application catalog MUST accept declarative user definitions for custom applications and explicit paths for existing applications. Each application MUST support multiple file paths. Definitions MUST be reusable across launches and invalid entries MUST be reported without blocking valid entries.
+- **FR-003**: A single persistent user catalog file MUST accept declarative definitions for custom applications and explicit paths for existing applications. Each application MUST support multiple file paths. Users MUST be able to add, edit, and remove catalog entries from inside Config Manager or with an external editor. Removing a catalog entry MUST leave the underlying configuration files unchanged. Saved changes from either route MUST be reflected on relaunch. Invalid entries MUST be reported without blocking valid entries.
 - **FR-004**: Missing candidates MUST be skipped. Inaccessible candidates MUST be reported without interrupting the rest of discovery. Symbolic links MUST be usable only when their target resolves to an accessible regular file. Broken or cyclic links MUST be skipped without a hang.
 - **FR-005**: The terminal interface MUST provide focusable application, file, and preview panels, clearly highlight selection and focus, and use a consistent dark style with readable text. It MUST adapt to terminal resizing and preserve the active selection while it remains available.
 - **FR-006**: Users MUST be able to switch panel focus, navigate, search, preview, request editing, dismiss dialogs, and exit using the keyboard. The interface MUST provide Vim-style navigation and display shortcuts for available actions.
@@ -100,7 +107,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 - **FR-010**: Config Manager MUST detect updates, replacements, and removal of the selected file while open and reflect the current contents or availability in the preview without a restart.
 - **FR-011**: Discovery, browsing, preview, and external-change detection MUST leave configuration files unchanged. Config Manager MUST pass the original file to the editor without rewriting its formatting or comments. Any destructive operation offered inside Config Manager MUST require an explicit confirmation in a modal that identifies the operation and target. Cancel MUST leave the file unchanged.
 - **FR-012**: The MVP MUST support Linux, macOS, and Windows under a standard user account. Missing files, permission problems, invalid catalog entries, and editor failures MUST leave the user able to continue or exit normally.
-- **FR-013**: Project documentation MUST explain how to build, test, and run Config Manager, configure an editor, and add a custom application or path.
+- **FR-013**: Project documentation MUST explain how to build, test, and run Config Manager, configure an editor, locate the user catalog file, and add, edit, or remove custom applications and paths both inside Config Manager and by editing the catalog file externally.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -122,6 +129,6 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 ## Assumptions
 
 - The MVP is local and single-user. Command execution for editing depends on an installed editor, and discovery and editing depend on the current user's filesystem permissions.
-- Custom paths refer to specific files. Managing or editing configuration values within Config Manager, creating or deleting configuration files, and remote configurations are outside the MVP. Mouse input is optional.
+- Custom paths refer to specific files. Editing the contents of discovered configuration files inside Config Manager, creating or deleting files for managed applications, and remote configurations are outside the MVP. Mouse input is optional.
 - The startup, idle memory, preview-update, and usability thresholds are initial targets selected for this specification.
 - Technology choices remain in the source brief for implementation planning. The project constitution applies, and discovery and catalog behavior require automated tests. Cross-component behaviors such as editor launch and external changes require coverage through the supported entry point.
