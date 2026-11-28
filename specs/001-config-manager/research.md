@@ -1,5 +1,13 @@
 # Research — Config Manager MVP
 
+## Platform folder ownership
+
+**Decision** — Group native implementations, tests, and fixtures in `internal/platform/linux/`, `windows/`, and `darwin/`. Put rules shared by Linux and macOS in `internal/platform/unix/`. Shared callers use the parent platform facade. Allow only thin `select_<GOOS>.go` adapter wiring outside those folders. Use Go filename constraints or explicit build tags on native sources/tests and `//go:build linux || darwin` on Unix-only code. Keep imports directed from the facade to the selected OS package and then to shared helpers; native packages must not import the facade. [Go build constraints](https://pkg.go.dev/cmd/go#hdr-Build_constraints), [Go import declarations](https://go.dev/ref/spec#Import_declarations)
+
+**Rationale** — The requested folder names make OS-specific behavior visible during navigation and review. Folders alone do not select GOOS, and `_unix.go` is not an implicit OS constraint. Build-selected wiring keeps native APIs out of unrelated builds. This covers path and discovery defaults, editor fallbacks, and native permission, link, process, or catalog-replacement operations without moving portable catalog, discovery, file, or terminal behavior. OS-specific entry-point tests/helpers use matching named subfolders under `cmd/cfgm/` and exercise the supported binary.
+
+**Alternatives considered** — Scattering native files among feature packages would require searching filenames and conditionals to find OS behavior. One mixed platform folder would hide the distinction the user requested. Duplicating shared Linux/macOS rules in both folders would create two owners for the same behavior. A runtime switch importing every native package would complicate compilation when native APIs are introduced.
+
 ## Toolchain and terminal UI
 
 **Decision** — Bootstrap with Go 1.27.4 and use the stable v2 Charm modules together: Bubble Tea v2.1.3, Bubbles v2.2.2, and Lip Gloss v2.1.1. Pin tested dependencies in `go.mod` and `go.sum`. Use Bubble Tea messages for file-operation results and window changes, Bubbles for keyboard input and scrolling, and Lip Gloss for focus and layout. Keep the logical selection independent of terminal dimensions. [Go release history](https://go.dev/doc/devel/release), [Charm v2 release](https://charm.land/blog/v2/), [Bubble Tea v2.1.3](https://github.com/charmbracelet/bubbletea/releases/tag/v2.1.3), [Bubbles v2.2.2](https://github.com/charmbracelet/bubbles/releases/tag/v2.2.2), [Lip Gloss v2.1.1](https://github.com/charmbracelet/lipgloss/releases/tag/v2.1.1)

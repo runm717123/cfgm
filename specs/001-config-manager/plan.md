@@ -2,12 +2,14 @@
 
 - **Feature** `001-config-manager`
 - **Working branch** `dev`
-- **Date** 2026-11-26
+- **Date** 2026-11-29
 - **Input** [Feature specification](spec.md) and [project brief](../../docs/plan.md)
 
 ## Summary
 
 Build `cfgm`, a local Go terminal app that discovers configurations for Codex, OpenCode, Git, Fish, and Neovim, then lets users find, preview, and open those files by keyboard. Merge a finite built-in discovery catalog with one persistent user catalog. Let users edit that catalog inside the app or with an external editor and load saved changes on relaunch. Keep file discovery and preview read-only, use the configured external editor for edits, and refresh the selected preview when its file changes.
+
+Group operating-system-specific implementations, tests, and fixtures under explicitly named `windows/`, `linux/`, and `darwin/` folders. Put behavior shared only by Linux and macOS in `unix/`. Keep callers behind a small platform facade.
 
 ## Technical Context
 
@@ -18,6 +20,7 @@ Build `cfgm`, a local Go terminal app that discovers configurations for Codex, O
 | Storage | One YAML catalog at the per-user platform location in the [catalog contract](contracts/catalog.md). Managed configuration files stay in their original locations. |
 | Testing | Go `testing`, temporary filesystem fixtures, `go test ./...`, and `go vet ./...`. Cover behavior across the CLI startup and terminal interaction boundaries. Run [native acceptance checks](quickstart.md) on all three OSes. |
 | Target | Linux, macOS, and Windows in an interactive terminal under a standard user account. |
+| Platform organization | Native behavior lives in `internal/platform/windows/`, `linux/`, or `darwin/`; shared Linux/macOS behavior lives in `internal/platform/unix/`. The platform facade contains shared types and orchestration plus minimal GOOS-selected adapter wiring. |
 | Project type | One local CLI and terminal UI binary. |
 | Performance goals | Median startup at most 1 second across 10 launches, each selected-file external update within 2 seconds, and an idle resident set at most 100 MiB after 30 seconds on the specified fixture. |
 | Constraints | Finite path-based discovery, keyboard-first interaction, bounded reads for the selected preview, and direct editor handoff with no automatic rewriting of managed files. |
@@ -29,8 +32,8 @@ The initial gate passes. The planned boundaries give files, catalog persistence,
 
 | Principle | Plan and post-design check |
 |---|---|
-| I. Readability First | Use named path roots, explicit catalog validation and save steps, and clear terminal messages for file and selection changes. |
-| II. Maintainable Design | Keep each package tied to an MVP responsibility. Use the existing dependency capabilities for rendering, search, watching, and highlighting. |
+| I. Readability First | Use named path roots, explicit catalog validation and save steps, and clear terminal messages for file and selection changes. Identify native behavior by its `windows/`, `linux/`, `darwin/`, or `unix/` folder. |
+| II. Maintainable Design | Keep each package tied to an MVP responsibility. Route native operations through the platform facade; platform packages must not import their callers. Share Linux/macOS rules in `unix/` when both need them. Use the existing dependency capabilities for rendering, search, watching, and highlighting. |
 | III. Behavior-Based Testing | Cover discovery, catalog validation and writes, and terminal state at the lowest layer that proves each result. Exercise editor handoff, catalog persistence on relaunch, and external refresh through the CLI startup and interaction flow with real fixture files. |
 | IV. Regression Verification | Add reproduction coverage for defects found during implementation. If automated reproduction is impractical, record repeatable steps and observed results before merge. |
 | V. Compatibility | The repository has no shipped CLI or catalog schema. The initial contracts establish the baseline. Verify managed files stay byte-for-byte intact during read-only flows, failed editor launches, and catalog edits. |
@@ -60,9 +63,16 @@ go.mod
 go.sum
 README.md
 cmd/
-└── cfgm/                # CLI startup and entry-point tests
+└── cfgm/               # portable CLI startup and entry-point tests
 internal/
-├── platform/           # home, XDG, AppData, fallback editor
+├── platform/           # shared facade, types, and minimal adapter selection
+│   ├── select_linux.go
+│   ├── select_windows.go
+│   ├── select_darwin.go
+│   ├── linux/          # Linux roots, catalog location, native tests/fixtures
+│   ├── windows/        # AppData/Git roots, editor, native file operations/tests
+│   ├── darwin/         # macOS catalog location, native tests/fixtures
+│   └── unix/           # shared Linux/macOS XDG, editor and permission rules
 ├── catalog/            # built-ins, user definitions, load and save
 ├── discovery/          # candidate expansion, access checks, diagnostics
 ├── files/              # preview, editor invocation and file change detection
@@ -71,13 +81,24 @@ internal/
 
 **Structure decision** — Put behavior tests with each owning package. Use `cmd/cfgm` for startup and integration coverage that uses the same run path as the binary. Keep terminal acquisition and operating system interactions at their package boundaries so file and catalog rules can be exercised with local fixtures.
 
+### Platform folder rules
+
+- All native path rules, environment conventions, fallback editors, and any OS-specific permission, link, process, or catalog-replacement operations belong in the matching platform folder. Keep OS-specific discovery candidate differences there too; `catalog` owns application identities and merges the selected candidates with user registrations.
+- `linux/` owns Linux-only behavior, `windows/` owns Windows-only behavior, and `darwin/` owns macOS-only behavior. `unix/` holds rules actually shared by the two supported Unix systems. Share portable operations through Go's standard library rather than copying them into each folder.
+- `cmd/cfgm`, `catalog`, `discovery`, `files`, and `tui` consume the shared `platform` facade. Keep native branches and APIs out of those packages. The only OS-specific files outside the named folders are the facade's `select_<GOOS>.go` files, which only wire the selected adapter; they contain no path, editor, or filesystem policy.
+- Folder names make ownership visible but do not select files during a Go build. Use `_linux.go`, `_windows.go`, and `_darwin.go` suffixes or equivalent `//go:build` constraints for native implementations, tests, and selectors. Constrain Unix-only sources/tests with `//go:build linux || darwin`. Do not import an inactive native package. Keep leaf packages independent of the facade so selection introduces no import cycle.
+- Put OS-specific tests and `testdata/` under the same named folder as their implementation. Keep portable facade/contract tests with their owning shared package. Native entry-point tests or helpers that require OS-specific setup belong in matching `windows/`, `linux/`, `darwin/`, or `unix/` subfolders under `cmd/cfgm/`; exercise the supported binary entry point from those tests.
+- Existing task references such as `internal/platform/paths.go` and `editor.go` describe shared facade responsibilities. Implement their native portions and native test cases in the folders above. Apply this ownership rule to discovery fixtures, access checks, editor launch, and catalog persistence throughout implementation.
+
+**Post-design gate** — Pass: folder ownership covers all supported OSes, build selection is explicit, and shared callers retain the existing CLI, catalog, discovery, and data contracts. Validate the layout and each native build using [quickstart](quickstart.md#verify-platform-organization).
+
 ## Design and sequencing
 
 | Stage | Work and proof |
 |---|---|
-| Discovery and navigation | Bootstrap the Go module and core terminal entry point. Load built-in and valid persisted catalog entries, expand the [discovery matrix](contracts/discovery.md), and show the application and file panels. Verify default/override roots, permission failures, link cases, empty state, keyboard focus, and resize. Covers FR-001–006 and FR-012 for discovery and browsing. |
+| Discovery and navigation | Bootstrap the Go module, platform facade and named OS folders, build-selected adapters, and core terminal entry point. Load built-in and valid persisted catalog entries, expand the [discovery matrix](contracts/discovery.md), and show the application and file panels. Verify native root/candidate rules in their owning folders, default/override roots, permission failures, link cases, empty state, keyboard focus, and resize. Covers FR-001–006 and FR-012 for discovery and browsing. |
 | Search and preview | Match names and filenames across the discovered list and retain file identity through search and layout changes. Load and style the selected preview on demand. Verify non-contiguous match and reset, supported formats and fallback, and read-only behavior. Covers FR-005–008 and FR-011. |
-| External editor and refresh | Pass the selected path as one argument, restore terminal focus when the editor returns, and watch the selected file through saves and replacements. Exercise launch failure, paths with spaces, update/replacement/removal, and unchanged bytes when nothing is saved. Covers FR-009–012. |
+| External editor and refresh | Resolve fallback editors in the platform folders, pass the selected path as one argument, restore terminal focus when the editor returns, and watch the selected file through saves and replacements. Exercise launch failure, paths with spaces, update/replacement/removal, and unchanged bytes when nothing is saved. Covers FR-009–012. |
 | Catalog updates and release checks | Add keyboard forms for catalog registration edits and confirm removal. Persist through the same YAML file used for external edits. Verify both editing routes with relaunch, invalid entries, cancellation, and save failures. Document build, test, run, editor setup, and catalog editing in the root README. Run the [acceptance targets](quickstart.md#record-the-acceptance-targets) and record results. Covers FR-003 and FR-011–013. |
 
 ## Phase outputs

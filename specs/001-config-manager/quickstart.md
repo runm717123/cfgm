@@ -20,6 +20,25 @@ go vet ./...
 go build -o cfgm.exe ./cmd/cfgm
 ```
 
+## Verify platform organization
+
+Review the source layout against the [platform folder rules](plan.md#platform-folder-rules):
+
+1. Native implementations, tests, and fixtures live in `internal/platform/windows/`, `linux/`, or `darwin/`; rules shared only by Linux/macOS live in `unix/`. Native CLI test setup uses matching named subfolders under `cmd/cfgm/`.
+2. The facade's `select_<GOOS>.go` files contain only adapter wiring. Shared CLI, catalog, discovery, file, and TUI packages contain no OS policy branches or native API imports. Check path defaults, discovery candidates, fallback editors, permissions/links, and catalog replacement as well as filenames.
+3. Native sources and tests have GOOS suffixes or explicit build constraints. Unix-only sources/tests use `//go:build linux || darwin`. Leaf packages do not import the facade.
+
+On a Linux/macOS host, check compilation for all supported targets without overwriting the native binary:
+
+```sh
+cfgm_build_dir="$(mktemp -d)"
+GOOS=linux GOARCH=amd64 go build -o "$cfgm_build_dir/cfgm-linux" ./cmd/cfgm
+GOOS=darwin GOARCH=amd64 go build -o "$cfgm_build_dir/cfgm-darwin" ./cmd/cfgm
+GOOS=windows GOARCH=amd64 go build -o "$cfgm_build_dir/cfgm-windows.exe" ./cmd/cfgm
+```
+
+Expected: all three builds succeed. On each native OS, run `go list -deps ./cmd/cfgm` and confirm it selects that OS's platform package, plus `unix` on Linux/macOS when used, without selecting another OS's package. Run the build/test commands above and the behavior scenarios below on each native OS; cross-compilation alone does not validate native permissions, editor handoff, or catalog replacement. Record placement review and per-OS results in the implementation change record.
+
 ## Create an isolated fixture
 
 Use a disposable standard user account with a fresh home directory. Start with `XDG_CONFIG_HOME` unset. On Windows use an account whose Git home defaults to its user profile.
