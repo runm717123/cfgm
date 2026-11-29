@@ -1,25 +1,31 @@
-# Built-in discovery contract
+# Automatic discovery contract
 
-Config Manager checks the candidate files in this matrix and each valid user-registered file. The roots below are for discovery of managed files. Config Manager's own catalog location is defined in the [catalog contract](catalog.md).
+Automatic directory discovery is a core feature. The authoritative user/developer explanation is [docs/automatic-discovery.md](../../../docs/automatic-discovery.md); root [config.yml](../../../config.yml) contains only the `cfgm` definition. Native adapters supply standard directories; shared Go code supplies matching rules and exclusions.
 
-The actual candidate definitions are in the repository root [`config.yml`](../../../config.yml), embedded in the binary. Shared `paths` apply unless `platform_paths` supplies a list for the selected OS. User paths append by default; `replace_paths: true` replaces defaults, and `enabled: false` suppresses an application.
+## Inputs and configuration
 
-| Application | Default candidates |
-|---|---|
-| Codex | `~/.codex/config.toml` |
-| OpenCode | `${XDG_CONFIG_HOME}/opencode/opencode.json` |
-| Git | `${HOME}/.gitconfig` and the settings-directory candidate declared in `config.yml` |
-| Fish | `${XDG_CONFIG_HOME}/fish/config.fish` |
-| Neovim | `${XDG_CONFIG_HOME}/nvim/init.lua`, with the Windows alternatives declared in `config.yml` |
+The embedded base config supplies the `cfgm` application. The personal config may supply `discovery` and `applications`. Either section may appear alone in a personal file. Native adapters resolve home, directory variables, path-list variables, case comparisons, and native file/editor operations. Shared scanning contains no runtime OS branches.
 
-- `~` uses the current user's personal folder (`USERPROFILE` on Windows).
-- A plain `${XDG_CONFIG_HOME}` uses an absolute override or defaults to `~/.config` on Linux/macOS and `USERPROFILE/.config` on Windows. Relative overrides are ignored.
-- `${HOME}` uses `HOME` on Linux/macOS. On Windows its default follows absolute `HOME`, accessible `HOMEDRIVE` + `HOMEPATH`, then `USERPROFILE`.
-- Windows' `${APPDATA}` and `${LOCALAPPDATA}` have normal profile-directory defaults when referenced without an explicit fallback; `${USERPROFILE}` uses the profile folder.
-- `${NAME:-fallback}` uses the actual absolute directory override if provided; otherwise it expands the explicit fallback. It does not choose another candidate based on file existence. Nested fallbacks are supported. Unknown variables, unclosed expressions, and nonabsolute expanded paths produce diagnostics; no shell executes.
-- Git on Windows chooses its second candidate under absolute `XDG_CONFIG_HOME`, then absolute `APPDATA`, then `HOME/.config`; the Windows directory name `git` is equivalent to `Git` on standard case-insensitive filesystems.
-- Neovim on Windows chooses absolute `XDG_CONFIG_HOME`, absolute `LOCALAPPDATA`, then `USERPROFILE/AppData/Local`.
-- Only `HOME`, `XDG_CONFIG_HOME`, `USERPROFILE`, `APPDATA`, and `LOCALAPPDATA` are directory variables. No application-specific placeholder names are introduced.
-- The Windows Fish candidate is a profile-relative convention for Config Manager. Register files from other compatibility environments explicitly.
+The scanner combines platform-specific per-user application configuration directories, home hidden entries, explicitly declared application directories, and exact registered paths. Directory trees are traversed in bounded batches, in the background. Known paths provide initial results without delaying terminal acquisition.
 
-For each application, show all present, readable regular files at distinct normalized candidate paths. Skip missing files, broken links, cycles, directories, and other nonregular targets. A readable symbolic-link target is valid. Report inaccessible candidates and keep the remaining results available. The displayed path is the candidate path including any link. Applications with no discovered files are omitted from browsing, while their catalog remains accessible.
+Default directory roots include only XDG_CONFIG_HOME on Linux/WSL; APPDATA, LOCALAPPDATA, and XDG_CONFIG_HOME on Windows; user-home Application Support, Preferences, and CLI XDG locations on macOS. Do not automatically include /etc, shared XDG_CONFIG_DIRS, PROGRAMDATA, or machine-wide /Library paths. Users can deliberately register files or scan directories through existing custom rules. Native environment fallbacks and platform path lists remain declarative/native according to their owners.
+
+## Selection and naming
+
+A file qualifies for automatic detection when its filename, extension, or configured basename pattern matches. Roots and filters are user-configurable; explicit paths bypass automatic traversal exclusions. All displayed files must resolve to readable regular files. Valid links retain candidate identity; broken/cyclic links and nonregular targets are skipped. Directory-link cycles and inaccessible/depth/entry-limited traversals report incomplete scans.
+
+Directory-derived IDs use the first application directory below the scan root; a hidden home application directory loses its leading dot. An explicit configured file or directory can assign an ID. User path ownership takes priority over base path ownership, then the longest configured application-directory match, then the inferred directory ID. A name is used only when configured; otherwise the ID is shown. No filename similarity, fuzzy matching, or application-binary probing assigns a name.
+
+Without an explicit assignment, a standalone file under a scan root belongs to `Unnamed configurations` (no application ID). In particular, `~/.neovimconfig` is not guessed to belong to nvim; `~/.config/nvim/init.lua` uses nvim by default. Explicit registrations may associate both files with the same ID, but neither file is rewritten or selected as an application's effective configuration by cfgm.
+
+## Merge and policies
+
+File identity is the application ID plus normalized native candidate path. Merge discovery sources for that identity while preserving separate registered alias paths. Source labels are Recognized for base exact paths, Detected for scanning, and Custom for user exact paths; the visible priority is Custom, Recognized, Detected. Availability remains a separate state.
+
+User application `enabled: false` applies across all sources and prevents an automatically detected fallback group from recreating the application. `replace_paths: true` restricts its results to the specified paths across all sources. Explicit application directory declarations remain ownership information even while paths are replaced/disabled. Name-only entries can customize a detected directory ID. Platform-only overrides have no path effect on other OSes.
+
+## Progress and lifecycle
+
+Background updates are immutable snapshots with source config, diagnostics, counts, current directory, completion, and incomplete flags. New scans cancel older work; generations discard stale results. Partial updates retain existing selections/results until completion, then unavailable entries can be removed. `r` reloads saved settings and rescans. Returning from Ctrl+O or an in-app save starts a scan. Existing selected-file preview watching continues independently.
+
+Each root has a fixed maximum of three directory levels and an existing budget of 50,000 examined entries. Hidden home files/directories are always scanned. Neither hidden scanning nor depth is configurable. Standalone unnamed files are checked directly, without recursion. Limit/access/cycle/cancellation reasons are visible, and the UI must not describe a truncated scan as complete. Diagnostic storage is bounded, with an omitted-message count. No claim of universal configuration detection or application-installation coverage is made. Matches may include ordinary application data; source labels describe how a file was found.

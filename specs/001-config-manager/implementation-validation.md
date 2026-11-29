@@ -1,3 +1,5 @@
+> The latest **Per-user application discovery scope** section records the current implementation. Earlier measurements and descriptions below are historical evidence for the preceding increments.
+
 # Implementation validation — Config Manager MVP
 
 Validated 2026-11-29 using Go 1.27.4, linux/amd64, Linux 6.18.33.2-microsoft-standard-WSL2, uid 1000. Terminal integration used an isolated Python PTY with `TERM=xterm-256color`, 140 × 40 cells, including resize to 20 × 3. Fixtures live in temporary directories; no personal configuration was edited.
@@ -139,3 +141,115 @@ The updated binary's five-built-in/20-custom-file measurement recorded startup s
 ```
 
 Median startup was **0.151845 seconds**; RSS after 30 seconds idle was **20,264 KiB**. All 25 managed fixture files and the catalog matched their before/after byte hashes. These are native Linux/WSL2 observations, not native macOS/Windows performance claims. The approved README, contracts, plan, data model, specification follow-up, quickstart, and task list were updated together. Native macOS/Windows runtime acceptance and five-person usability testing remain unavailable in this environment.
+
+## Hybrid automatic discovery — 2026-11-29
+
+T041–T047 implement hybrid discovery. The oversized registry/settings described in this historical section were subsequently removed or simplified in T048 below. `docs/automatic-discovery.md` explains the feature and is linked prominently from README. T035 remains open for native macOS/Windows acceptance and the human usability study.
+
+### Implemented behavior
+
+- Root `config.yml` embeds standard scan roots, native platform lists, matching filters, exclusions, link policy, depth/entry limits, and **30 application definitions**. Added registry paths cite primary project documentation in YAML comments. Definitions supplement scanning; unknown applications require no registry entry or Go change.
+- Background scanning finds unregistered application directories and matching standalone files. Folder spelling supplies the ID and default label; `nvim` stays `nvim`. Optional configured names override labels. `.neovimconfig` remains under Unnamed configurations until an explicit registration assigns it. Older `neovim` user IDs stay separate; migration guidance explains the shipped ID change.
+- Explicit personal paths take ownership before shipped paths; configured directory scopes take priority before inferred folder IDs. Source labels remain separate from availability, and duplicate candidate paths merge within each application. Disabled/replaced applications cannot be recreated by scanning.
+- Personal discovery lists extend defaults unless their corresponding replacement boolean is set. Scalars override defaults. Discovery-only documents are supported, and catalog saves preserve discovery settings and unrelated/malformed records. Invalid discovery settings fall back to base settings while valid application entries remain usable.
+- The scanner batches directory reads, limits depth and entries per root, checks cancellation between I/O operations, detects linked-directory cycles, and applies exclusions to candidate and resolved target directories. Missing roots are skipped; inaccessible/truncated/cancelled scans are reported as incomplete. Explicit file registrations remain usable inside excluded scan directories. Diagnostic output is bounded with an omitted count.
+- TUI updates coalesce immutable snapshots and reject stale scan generations. Selection and search-result identity survive partial updates. `r`, in-app catalog saves, and Ctrl+O return reload settings and start a scan. Selected-file watching continues independently.
+- Native behavior lives under `internal/platform/linux/`, `windows/`, `macos/`, and shared `unix/`; macOS sources retain `_darwin.go` build suffixes. Portable Windows pathname grammar is isolated under `windows/pathsyntax/`. Shared scanner/catalog/TUI packages have no native runtime policy branches. Binary plist previews show an explicit text-preview-unavailable message.
+
+### Verification
+
+All commands used `GOCACHE=/tmp/cfgm-go-cache` on this Linux/WSL2 host. No external dependencies were added.
+
+| Check | Actual result |
+|---|---|
+| `go test -race -count=1 ./...` | Pass, including real Unix binary terminal/editor/watch tests and the new discovery/rescan scenario; no races reported |
+| `go vet ./...` | Pass |
+| `go mod tidy` / `go mod verify` | Success; all modules verified |
+| `gofmt -l cmd internal` | No unformatted files |
+| `git diff --check` | Pass |
+| Linux amd64 build to `/tmp/cfgm-discovery-linux` | Pass |
+| macOS amd64 build to `/tmp/cfgm-discovery-darwin` | Pass; cross-build only |
+| Windows amd64 build to `/tmp/cfgm-discovery-windows` | Pass; cross-build only |
+| `GOOS=darwin go test -c` for every selected package | All 12 packages compile; native behavior not executed |
+| `GOOS=windows go test -c` for every selected package | All 11 packages compile; native behavior not executed |
+
+Focused behavioral coverage includes unknown apps, unnamed standalone files, nvim ID/name fallback, Unicode IDs, custom ownership, exclusions, overlapping roots, depth/entry truncation, cancellation, valid directory links, cycles, access denial, discovery-only YAML round trips, malformed-setting fallback, stable partial selection, and restart/stale-generation handling. The supported startup fixture checks every selected path from all 30 built-in definitions. The real Unix binary scenario finds an unregistered app, creates another application after launch, presses `r`, selects it through search, and checks that the standalone file is unnamed. Existing editor/save/help/preview/permissions behavior remains covered.
+
+Dependency selection includes `platform/linux` + `platform/unix` on Linux, `platform/macos` + `platform/unix` on macOS, and `platform/windows` on Windows. The portable `windows/pathsyntax` grammar package also compiles on each target and imports no native APIs. Native executable tests remain in matching CLI platform folders.
+
+### Performance and byte preservation
+
+Ran `python3 cmd/cfgm/unix/testdata/metrics.py /tmp/cfgm-discovery-linux .config/cfgm/config.yml` with the existing five-built-in/20-custom-file home fixture, the expanded embedded defaults, and default system-directory scanning enabled. The measurement waits for a selected preview after list availability; it does not claim complete-scan latency or a discovery coverage percentage.
+
+```text
+Startup seconds: 0.193260 0.171728 0.189269 0.159465 0.192985
+                 0.166239 0.150686 0.160817 0.160365 0.193541
+Median:          0.168983 seconds
+Idle RSS:        22,476 KiB after 30 seconds
+Byte comparison: all 25 managed fixture files and the catalog unchanged
+```
+
+These observations satisfy the startup and memory targets on this host. They do not establish native macOS/Windows performance or universal configuration detection. Native runtime acceptance and five-person usability evidence remain unavailable and tracked by T035. `.specify/extensions.yml` is absent, so no implementation hooks were registered or dispatched. The requirements checklist was read without modification: 16 total, 16 checked, 0 unchecked (PASS).
+
+## Configuration simplification — 2026-11-29
+
+T048 implements the user's correction. Root config.yml now contains only the cfgm application and its platform-specific file locations. Default directory resolution lives in the native platform folders; shared matching/exclusion defaults live in internal/catalog/discovery.go. Automatic discovery still finds unregistered applications without YAML entries.
+
+Hidden home files and directories are always scanned. Recursive traversal stops at three directory levels below each scan root; standalone unnamed files are inspected directly. max_depth, scan_home_hidden_files, and scan_home_hidden_directories are removed from the supported schema. Existing personal documents using those keys must remove them; an invalid discovery section produces diagnostics and falls back to default scanning while valid application entries remain usable. New configuration options or bundled entries require user confirmation.
+
+Behavioral checks cover detection with no settings, hidden files/directories, files at the third level, skipping a fourth level with a diagnostic, removed-setting rejection, and a base file containing only cfgm. CLI and native terminal fixtures now find/select automatically discovered files instead of depending on removed registrations. README, discovery documentation, specification and contracts reflect this behavior.
+
+Validation on Linux/WSL2 with GOCACHE=/tmp/cfgm-go-cache:
+
+- go test -race -count=1 ./...: pass, including the real Unix binary discovery, keyboard, editor, catalog and watch scenarios; no races reported.
+- go vet ./...: pass.
+- Linux build /tmp/cfgm-simplified-linux: pass.
+- macOS amd64 cross-build /tmp/cfgm-simplified-macos: pass.
+- Windows amd64 cross-build /tmp/cfgm-simplified-windows.exe: pass.
+- Test compilation for all selected macOS packages (12) and Windows packages (11): pass; tests were not executed on those platforms.
+- gofmt, git diff --check, and local README/discovery-document links: pass.
+
+Native macOS/Windows runtime and human-usability acceptance remain outstanding under T035. Earlier performance figures are historical and were not remeasured for this correction.
+
+## Unused code and complexity audit — 2026-11-29
+
+T049 audits production callers and removes clear leftovers without changing the configuration schema or app behavior. The cleanup removes a net **52 lines of production Go code** relative to the preceding implementation:
+
+- Remove duplicate search query state, unused discovered-file target/status snapshots, and unused preview binary/error fields. Access inspection, preview statuses, binary messages, and selected-file watches remain operational.
+- Return the chosen editor executable directly; remove the wrapper carrying an unused preference source. Editor precedence and argument handling remain covered through startup and native binary tests.
+- Remove the Builtins helper used only by tests; those tests now use the same Document.Definitions call as startup. Use WaitForScan directly in the terminal lifecycle rather than retaining an extra forwarding method.
+- Remove the unused base-configuration wrapper/global, the discovery YAML marshal/decode round trip, a string-based field lookup helper, and a single-use settings-merge closure. Strict YAML validation remains in place.
+- Remove duplicated application-policy checks, a redundant custom-path map, and an unreachable selection fallback. Disabled/replaced application rules and selection stability remain covered.
+
+Audit checks:
+
+- Typed reference analysis for Linux, macOS and Windows checks package functions and field reads. Remaining flagged fingerprint fields are used together by the watcher's whole-struct equality comparison; deleting them would break change detection. Dynamic terminal lifecycle methods were reviewed through their interface calls.
+- The cached golang.org/x/tools v0.35.0 deadcode analyzer reports no unreachable application functions for macOS/Windows after cleanup. Its Linux SSA pass crashes with an unexpected ast.KeyValueExpr, so Linux conclusions also rely on typed references, manual caller tracing, and runtime tests. The temporary tool build omits telemetry startup and uses cached dependencies; no analyzer code or dependencies were added to the repository.
+- go test -race -count=1 ./... and go vet ./... pass, including real Unix binary discovery, rescan, search, editor, watch, config and help scenarios.
+- Linux/macOS/Windows amd64 builds pass. Test compilation for every selected macOS/Windows package passes. Native macOS/Windows runtime acceptance remains open under T035.
+- gofmt and git diff --check pass.
+
+No further unused production code was found in this audit. This is not a claim that the design is minimal: **14 optional discovery settings remain active** in internal/catalog/discovery.go. Their parser/merge code executes when supplied by a personal config; a small bundled config.yml does not remove that supported configuration complexity. This audit preserves those working settings and adds no new options. The removed hidden-file/depth options remain unsupported.
+
+More than half the changed files are tests/fixtures or documentation/specifications. Native files also account for the requested macOS folder move and platform-specific directory handling. The existing user-owned docs/why.md was not edited.
+
+## Per-user application discovery scope — 2026-11-29
+
+T050 removes machine-wide locations from default automatic discovery. Linux scans XDG_CONFIG_HOME, Windows scans APPDATA/LOCALAPPDATA/XDG_CONFIG_HOME, and macOS scans user-home Application Support/Preferences plus XDG_CONFIG_HOME. The existing home hidden-file/directory scan and fixed three-level traversal are preserved. Default scans no longer add /etc, shared XDG_CONFIG_DIRS, PROGRAMDATA, or global /Library directories. No configuration key, app registry entry, or application-name classifier was added.
+
+The native root lists caused the excess results. Before the fix, the focused regression command failed with a system D-Bus file from a fixture XDG_CONFIG_DIRS directory, /etc in the resolved scan roots, and /etc/PackageKit/PackageKit.conf appearing in the startup fixture. After changing the three native root lists, the same command passes:
+
+`GOCACHE=/tmp/cfgm-go-cache go test ./internal/platform/linux ./cmd/cfgm -run 'TestAdditionalConfigurationDirectories|TestAutomaticDiscoverySkipsSystemConfiguration|TestStartupScansUnknownAppsWithCorrectNaming' -count=1`
+
+The regression verifies that a per-user app config remains discoverable and a shared D-Bus config stays absent. It also verifies that deliberate file registration outside the default locations still works. Native macOS/Windows root tests constrain their defaults to per-user directories. Existing explicit custom scan rules remain intentional choices; per-user scanning does not claim to determine every program's purpose from its filename.
+
+Validation with GOCACHE=/tmp/cfgm-go-cache:
+
+- go test -race -count=1 ./...: pass, including real Unix binary discovery/rescan/editor/watch/config/help tests.
+- go vet ./...: pass.
+- Linux build /tmp/cfgm-app-scope-linux: pass.
+- macOS/Windows amd64 cross-builds /tmp/cfgm-app-scope-darwin and /tmp/cfgm-app-scope-windows.exe: pass.
+- Test compilation for every selected macOS/Windows package: pass. Native runtime acceptance remains open under T035.
+- gofmt, git diff --check, and local README/discovery-document links: pass.
+
+README, automatic-discovery.md, discovery contract, specification, plan, data model and acceptance guidance now describe the per-user defaults. config.yml still contains only cfgm; no personal configuration or user-owned docs/why.md was edited.

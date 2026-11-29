@@ -12,7 +12,7 @@
 
 ### Session 2026-11-26
 
-- Q: How should users register a custom application or configuration file path in the MVP? → A: Users can add, edit, and remove entries in the same persistent catalog file inside or outside Config Manager. Saved changes take effect after relaunch. `~/cfgm/config.yml` is an example catalog path.
+- Q: How should users register a custom application or configuration file path in the MVP? → A: Users can add, edit, and remove entries in the same persistent catalog file inside or outside Config Manager. Saved changes take effect on rescan (automatically after in-app saves/Ctrl+O return, or with r). `~/cfgm/config.yml` is an example catalog path.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -26,7 +26,7 @@ As a terminal user, I want to see the configuration files already present on my 
 
 **Acceptance Scenarios**
 
-1. **Given** files for the five built-in applications in their standard locations, **when** the user launches Config Manager, **then** each application with a discovered file appears with that file under it.
+1. **Given** configuration files matching the default discovery rules in their standard locations, **when** the user launches Config Manager, **then** each application with a discovered file appears with that file under it.
 2. **Given** an application with multiple discovered files, **when** the user selects the application, **then** each file is listed and can be selected independently.
 3. **Given** a mixture of missing, unreadable, and safely readable candidates, **when** discovery runs, **then** missing files are skipped, access problems are reported, and readable files remain available.
 4. **Given** an existing file linked from a known path and a separate broken or cyclic link, **when** discovery runs, **then** the valid file can be opened and the broken or cyclic link cannot block discovery.
@@ -86,7 +86,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 ### Edge Cases
 
 - A selected file that is deleted or becomes unreadable shows its new status in place of stale contents. The user can continue browsing.
-- Discovery never descends through an entire home directory. A matching filename outside known or explicitly registered paths is ignored.
+- Discovery scans configured configuration directories recursively up to three directory levels, within the entry budget. Home scanning always includes hidden files and hidden directories; standalone unnamed files need no recursion. Depth and hidden-file scanning are not configurable. Matching files inside scan roots can appear without an application registry entry; files outside all roots/registrations are ignored.
 - An absolute path containing spaces is passed to the editor as one file path.
 - A terminal too small to show useful content displays resize guidance while keeping an exit shortcut available.
 - A user can dismiss error and confirmation dialogs by keyboard. Cancelling a confirmation leaves the selected file unchanged.
@@ -96,8 +96,8 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 ### Functional Requirements
 
 - **FR-001**: Config Manager MUST discover existing configurations for Codex, OpenCode, Git, Fish, and Neovim. On Unix-like systems, supported default examples include `~/.codex/config.toml`, `~/.config/opencode/opencode.json`, `~/.gitconfig`, `~/.config/fish/config.fish`, and `~/.config/nvim/init.lua`.
-- **FR-002**: Discovery MUST check known locations under the user's home directory, honor XDG configuration location conventions where applicable, and check applicable platform-specific locations, including Windows AppData. It MUST use known or explicitly registered paths and avoid a recursive home scan.
-- **FR-003**: A single persistent user catalog file MUST accept declarative definitions for custom applications and explicit paths for existing applications. Each application MUST support multiple file paths. Users MUST be able to add, edit, and remove catalog entries from inside Config Manager or with an external editor. Removing a catalog entry MUST leave the underlying configuration files unchanged. Saved changes from either route MUST be reflected on relaunch. Invalid entries MUST be reported without blocking valid entries.
+- **FR-002**: Discovery MUST check known locations under the user's home directory, honor XDG configuration location conventions where applicable, and check applicable platform-specific locations, including Windows AppData. It MUST scan configured standard configuration directories and hidden home application directories to find configurations for unknown applications, then combine them with known/custom paths. Scans MUST run asynchronously with configurable filters, exclusions, depth/entry budgets, and explicit incomplete reporting.
+- **FR-003**: A single persistent user catalog file MUST accept declarative definitions for custom applications and explicit paths for existing applications. Each application MUST support multiple file paths. Users MUST be able to add, edit, and remove catalog entries from inside Config Manager or with an external editor. Removing a catalog entry MUST leave the underlying configuration files unchanged. Saved changes from either route MUST be reflected after rescan; Ctrl+O return and in-app saves trigger a new scan, while r reloads separately saved changes. Invalid entries MUST be reported without blocking valid entries.
 - **FR-004**: Missing candidates MUST be skipped. Inaccessible candidates MUST be reported without interrupting the rest of discovery. Symbolic links MUST be usable only when their target resolves to an accessible regular file. Broken or cyclic links MUST be skipped without a hang.
 - **FR-005**: The terminal interface MUST provide focusable application, file, and preview panels, clearly highlight selection and focus, and use a consistent dark style with readable text. It MUST adapt to terminal resizing and preserve the active selection while it remains available.
 - **FR-006**: Users MUST be able to switch panel focus, navigate, search, preview, request editing, dismiss dialogs, and exit using the keyboard. The interface MUST provide Vim-style navigation and display shortcuts for available actions.
@@ -121,7 +121,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 
 - **SC-001**: On each supported operating system, a standard user can discover 100% of the present, readable built-in fixture files at supported paths on first launch without manual registration.
 - **SC-002**: In a usability check with at least five terminal users, at least 80% can find a named configuration using fuzzy search, preview it, and open it in an editor by keyboard within 60 seconds on their first attempt.
-- **SC-003**: On each supported operating system, median time from launch to a responsive application list is at most 1 second across 10 launches against a local fixture with the five built-in and 20 custom files under normal system load.
+- **SC-003**: On each supported operating system, median time from launch to a responsive application list is at most 1 second across 10 launches against a local fixture with the five automatically discovered and 20 custom files under normal system load.
 - **SC-004**: In acceptance checks on all three supported operating systems, the selected preview reflects an external edit, replacement, or removal within 2 seconds in every trial on a local filesystem.
 - **SC-005**: In all acceptance checks for launch, browsing, preview, search, and editor launch failure, inspected file content stays byte-for-byte unchanged.
 - **SC-006**: On each supported operating system, Config Manager uses at most 100 MiB of resident memory after 30 seconds of idle browsing with the startup fixture and no external editor open.
@@ -137,6 +137,21 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 
 - Shipped discovery definitions live in repository-root `config.yml` and are embedded into the executable, replacing Go candidate/name maps.
 - User entries append by default (`replace_paths: false` or omitted); `replace_paths: true` replaces built-in paths. `enabled: false` suppresses discovery without changing managed files. Optional platform_paths keeps native candidate differences visible in the YAML.
-- Paths use ordinary absolute/home-relative paths or standard directory variables. No git_home or nvim_config placeholders are exposed. The application ID is neovim; its real on-disk nvim directory is preserved.
-- Ctrl+O creates a commented per-user catalog if missing and opens the original file with the configured editor. Existing bytes remain intact before handoff. Reload its editable snapshot on return and apply discovery changes on relaunch.
+- Paths use ordinary absolute/home-relative paths or standard directory variables. No git_home or nvim_config placeholders are exposed. A discovered nvim directory has the ID nvim; a display name is optional.
+- Ctrl+O creates a commented per-user catalog if missing and opens the original file with the configured editor. Existing bytes remain intact before handoff. Reload its editable snapshot and rescan on return.
 - Ctrl+K displays a scrollable list of available shortcuts without losing a draft, search query, selection, or pending confirmation.
+
+## Approved hybrid discovery and naming
+
+- Unknown applications must be discoverable without registry contributions. A fixture such as ~/.config/unknown-tool/settings.toml is a required acceptance case.
+- IDs derive from application directories, with configured names optional. ~/.config/nvim/init.lua defaults to nvim; ~/.neovimconfig remains unnamed unless explicitly registered. No implicit nvim-to-neovim conversion or filename-based application-name inference is permitted.
+- Add Recognized/Detected/Custom sources separately from file availability. Preserve all existing read-only preview/editor safety and candidate-path identity behavior.
+- Apply disabled/replaced application policies to all discovery sources. Do not let directory scanning recreate a suppressed default path.
+- Preserve selected file/search result as background batches arrive. New scans cancel older work and discard stale results.
+- Root config.yml contains only cfgm. Native adapters supply standard scan locations; shared Go code supplies default matching rules and exclusions. Personal overrides remain available. New bundled entries or options require user confirmation. The full explanation belongs in docs/automatic-discovery.md, linked from README.
+- Every native implementation/test/fixture belongs under linux/, windows/, macos/, or shared unix/. Go's macOS filenames continue to use _darwin suffixes inside macos/.
+
+## User correction — application configuration scope
+
+- Default automatic discovery scans per-user application configuration locations and home hidden entries. It must not add machine-wide system/OS configuration roots such as /etc, shared XDG_CONFIG_DIRS, PROGRAMDATA, or global /Library paths.
+- Existing explicit registrations and custom scan directories remain intentional user choices. Add no configuration option or application-name guessing rule for this change.

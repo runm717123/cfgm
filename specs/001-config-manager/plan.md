@@ -7,9 +7,9 @@
 
 ## Summary
 
-Build `cfgm`, a local Go terminal app that discovers configurations for Codex, OpenCode, Git, Fish, and Neovim, then lets users find, preview, and open those files by keyboard. Merge a finite built-in discovery catalog with one persistent user catalog. Let users edit that catalog inside the app or with an external editor and load saved changes on relaunch. Keep file discovery and preview read-only, use the configured external editor for edits, and refresh the selected preview when its file changes.
+Build `cfgm`, a local Go terminal app that discovers configurations for Codex, OpenCode, Git, Fish, and Neovim, then lets users find, preview, and open those files by keyboard. Scan per-user application configuration directories asynchronously and combine unknown-file detection with an embedded declarative registry and one persistent personal config. Let users edit that catalog inside the app or with an external editor and reload saved changes through rescan and on editor return. Keep file discovery and preview read-only, use the configured external editor for edits, and refresh the selected preview when its file changes.
 
-Group operating-system-specific implementations, tests, and fixtures under explicitly named `windows/`, `linux/`, and `darwin/` folders. Put behavior shared only by Linux and macOS in `unix/`. Keep callers behind a small platform facade.
+Group operating-system-specific implementations, tests, and fixtures under explicitly named `windows/`, `linux/`, and `macos/` folders. Put behavior shared only by Linux and macOS in `unix/`. Keep callers behind a small platform facade.
 
 ## Technical Context
 
@@ -20,11 +20,11 @@ Group operating-system-specific implementations, tests, and fixtures under expli
 | Storage | One YAML catalog at the per-user platform location in the [catalog contract](contracts/catalog.md). Managed configuration files stay in their original locations. |
 | Testing | Go `testing`, temporary filesystem fixtures, `go test ./...`, and `go vet ./...`. Cover behavior across the CLI startup and terminal interaction boundaries. Run [native acceptance checks](quickstart.md) on all three OSes. |
 | Target | Linux, macOS, and Windows in an interactive terminal under a standard user account. |
-| Platform organization | Native behavior lives in `internal/platform/windows/`, `linux/`, or `darwin/`; shared Linux/macOS behavior lives in `internal/platform/unix/`. The platform facade contains shared types and orchestration plus minimal GOOS-selected adapter wiring. |
+| Platform organization | Native behavior lives in `internal/platform/windows/`, `linux/`, or `macos/`; shared Linux/macOS behavior lives in `internal/platform/unix/`. The platform facade contains shared types and orchestration plus minimal GOOS-selected adapter wiring. |
 | Project type | One local CLI and terminal UI binary. |
 | Performance goals | Median startup at most 1 second across 10 launches, each selected-file external update within 2 seconds, and an idle resident set at most 100 MiB after 30 seconds on the specified fixture. |
 | Constraints | Finite path-based discovery, keyboard-first interaction, bounded reads for the selected preview, and direct editor handoff with no automatic rewriting of managed files. |
-| Scale and scope | Five built-in applications with multiple candidate files and user additions. Validation uses five built-in and 20 custom files for startup and memory. |
+| Scale and scope | Only cfgm is bundled; other applications are discovered automatically or registered by the user. Validation uses five automatically discovered and 20 custom files for startup and memory. |
 
 ## Constitution Check
 
@@ -32,7 +32,7 @@ The initial gate passes. The planned boundaries give files, catalog persistence,
 
 | Principle | Plan and post-design check |
 |---|---|
-| I. Readability First | Use named path roots, explicit catalog validation and save steps, and clear terminal messages for file and selection changes. Identify native behavior by its `windows/`, `linux/`, `darwin/`, or `unix/` folder. |
+| I. Readability First | Use named path roots, explicit catalog validation and save steps, and clear terminal messages for file and selection changes. Identify native behavior by its `windows/`, `linux/`, `macos/`, or `unix/` folder. |
 | II. Maintainable Design | Keep each package tied to an MVP responsibility. Route native operations through the platform facade; platform packages must not import their callers. Share Linux/macOS rules in `unix/` when both need them. Use the existing dependency capabilities for rendering, search, watching, and highlighting. |
 | III. Behavior-Based Testing | Cover discovery, catalog validation and writes, and terminal state at the lowest layer that proves each result. Exercise editor handoff, catalog persistence on relaunch, and external refresh through the CLI startup and interaction flow with real fixture files. |
 | IV. Regression Verification | Add reproduction coverage for defects found during implementation. If automated reproduction is impractical, record repeatable steps and observed results before merge. |
@@ -73,7 +73,7 @@ internal/
 │   ├── select_darwin.go
 │   ├── linux/          # Linux roots, catalog location, native tests/fixtures
 │   ├── windows/        # AppData/Git roots, editor, native file operations/tests
-│   ├── darwin/         # macOS catalog location, native tests/fixtures
+│   ├── macos/         # macOS catalog location, native tests/fixtures
 │   └── unix/           # shared Linux/macOS XDG, editor and permission rules
 ├── catalog/            # built-ins, user definitions, load and save
 ├── discovery/          # candidate expansion, access checks, diagnostics
@@ -86,10 +86,10 @@ internal/
 ### Platform folder rules
 
 - All native path rules, environment conventions, fallback editors, and any OS-specific permission, link, process, or catalog-replacement operations belong in the matching platform folder. The user-approved root `config.yml` owns all declarative candidate paths and OS-specific candidate lists. Native Go packages resolve standard directory variables, home precedence, and native file/editor operations. `catalog` reads the embedded defaults and merges user registrations by ID, including replace_paths and enabled.
-- `linux/` owns Linux-only behavior, `windows/` owns Windows-only behavior, and `darwin/` owns macOS-only behavior. `unix/` holds rules actually shared by the two supported Unix systems. Share portable operations through Go's standard library rather than copying them into each folder.
+- `linux/` owns Linux-only behavior, `windows/` owns Windows-only behavior, and `macos/` owns macOS-only behavior. `unix/` holds rules actually shared by the two supported Unix systems. Share portable operations through Go's standard library rather than copying them into each folder.
 - `cmd/cfgm`, `catalog`, `discovery`, `files`, and `tui` consume the shared `platform` facade. Keep native branches and APIs out of those packages. The only OS-specific files outside the named folders are the facade's `select_<GOOS>.go` files, which only wire the selected adapter; they contain no path, editor, or filesystem policy.
 - Folder names make ownership visible but do not select files during a Go build. Use `_linux.go`, `_windows.go`, and `_darwin.go` suffixes or equivalent `//go:build` constraints for native implementations, tests, and selectors. Constrain Unix-only sources/tests with `//go:build linux || darwin`. Do not import an inactive native package. Keep leaf packages independent of the facade so selection introduces no import cycle.
-- Put OS-specific tests and `testdata/` under the same named folder as their implementation. Keep portable facade/contract tests with their owning shared package. Native entry-point tests or helpers that require OS-specific setup belong in matching `windows/`, `linux/`, `darwin/`, or `unix/` subfolders under `cmd/cfgm/`; exercise the supported binary entry point from those tests.
+- Put OS-specific tests and `testdata/` under the same named folder as their implementation. Keep portable facade/contract tests with their owning shared package. Native entry-point tests or helpers that require OS-specific setup belong in matching `windows/`, `linux/`, `macos/`, or `unix/` subfolders under `cmd/cfgm/`; exercise the supported binary entry point from those tests.
 - Existing task references such as `internal/platform/paths.go` and `editor.go` describe shared facade responsibilities. Implement their native portions and native test cases in the folders above. Apply this ownership rule to discovery fixtures, access checks, editor launch, and catalog persistence throughout implementation.
 
 **Post-design gate** — Pass: folder ownership covers all supported OSes, build selection is explicit, and shared callers retain the existing CLI, catalog, discovery, and data contracts. Validate the layout and each native build using [quickstart](quickstart.md#verify-platform-organization).
@@ -110,4 +110,8 @@ internal/
 
 ## Approved discovery configuration and shortcut follow-up
 
-Move the source of built-in identities/candidates from Go maps to root `config.yml`, embedded with `defaults.go`. Both shipped and user records use id/name/paths, optional platform_paths, replace_paths (false by default), and enabled (true by default). Use ordinary paths and standard directory-variable names; no git_home or nvim_config placeholders. Preserve the finite discovery matrix, with Windows variable fallbacks declared in YAML. Add Ctrl+O to initialize/open the per-user catalog in the configured editor and Ctrl+K for an independent shortcut overlay. Preserve unsaved forms and confirmation dialogs across help. The catalog form retains advanced platform lists and exposes boolean toggles.
+Move the source of built-in identities/candidates from Go maps to root `config.yml`, embedded with `defaults.go`. Both shipped and user records use id/name/paths, optional platform_paths, replace_paths (false by default), and enabled (true by default). Use ordinary paths and standard directory-variable names; no git_home or nvim_config placeholders. The initial exact-path matrix was subsequently extended by automatic directory scanning (see below); Windows variable fallbacks remain declared in YAML. Add Ctrl+O to initialize/open the per-user catalog in the configured editor and Ctrl+K for an independent shortcut overlay. Preserve unsaved forms and confirmation dialogs across help. The catalog form retains advanced platform lists and exposes boolean toggles.
+
+## Executed automatic discovery extension
+
+The approved plan replaces exact-path-only discovery with a shared cancellable scanner, catalog discovery settings, and an asynchronous TUI scan lifecycle. Registry exact paths populate the first list; unknown applications arrive in immutable scan snapshots. Naming uses directory IDs and optional configured names. Per-application disable/replacement applies after ownership resolution across sources. Platform-specific root/list/case operations stay under linux/windows/macos/unix; portable Windows path spelling is isolated under windows/pathsyntax. Root config.yml contains only cfgm; default roots are resolved by native adapters and matching rules live in shared Go code. Hidden files are always scanned. Traversal stops after three directory levels, with no depth/hidden-file settings; standalone unnamed files are checked directly. New bundled definitions or options require user confirmation. docs/automatic-discovery.md explains behavior and overrides.

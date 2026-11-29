@@ -2,7 +2,7 @@
 
 ## Launch and browse
 
-Run `cfgm` in an interactive terminal. It discovers configured paths and opens focusable application, file, and preview panels. Visible help shows the shortcuts available in the current panel or dialog. A narrow terminal can show one focused panel at a time while preserving selection and panel access. Below the usable size the app shows resize guidance and an exit shortcut.
+Run `cfgm` in an interactive terminal. It discovers explicit paths, starts background directory scanning, and opens focusable application, file, and preview panels. Visible help shows the shortcuts available in the current panel or dialog. A narrow terminal can show one focused panel at a time while preserving selection and panel access. Below the usable size the app shows resize guidance and an exit shortcut.
 
 | Action | Keyboard behavior |
 |---|---|
@@ -28,4 +28,8 @@ In the catalog screen, offer `a` to add, `e` to edit, and `d` to remove. Use a k
 
 ## Shortcut list and catalog editor
 
-The shortcut list supports j/k, arrows, PgUp/PgDn, Home/End, and Enter/Esc; Ctrl+K also closes it. It never confirms an underlying destructive operation. Show Ctrl+O and Ctrl+K in startup/empty-state help. Ctrl+O shares VISUAL/EDITOR/fallback preference and terminal handoff with file editing. Initialization/editor errors are dismissible. Reload the catalog document and snapshot on return, report malformed YAML, and retain current discovery results until relaunch. Existing malformed catalogs may be opened for repair.
+The shortcut list supports j/k, arrows, PgUp/PgDn, Home/End, and Enter/Esc; Ctrl+K also closes it. It never confirms an underlying destructive operation. Show Ctrl+O and Ctrl+K in startup/empty-state help. Ctrl+O shares VISUAL/EDITOR/fallback preference and terminal handoff with file editing. Initialization/editor errors are dismissible. Reload the catalog document and snapshot on return, report malformed YAML, and start a new background scan while retaining the current selection where possible. Existing malformed catalogs may be opened for repair.
+
+## Background discovery
+
+Startup performs automatic directory scanning while browsing remains responsive. Show progress, source labels, and incomplete scan reasons. r reloads settings and rescans; in-app save and Ctrl+O return also start a scan. Preserve selection and search-result ownership as batches arrive, and reject stale generations. Disabled applications and replaced paths must stay suppressed. The shortcut help includes r. Name-only application entries use the configured label; without a name, show the directory ID. Unassigned standalone files appear under Unnamed configurations.
