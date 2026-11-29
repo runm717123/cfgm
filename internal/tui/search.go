@@ -1,66 +1,213 @@
 package tui
 
 import (
+	"context"
+	"fmt"
 	"path/filepath"
+	"regexp"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/sahilm/fuzzy"
 
 	"cfgm/internal/discovery"
+	"cfgm/internal/files"
+	"cfgm/internal/platform"
+)
+
+type SearchMode uint8
+
+const (
+	PathnameSearch SearchMode = iota
+	ContentSearch
 )
 
 type SearchResult struct {
-	AppIndex, FileIndex int
-	Name                string
-	File                discovery.File
+	File discovery.File
+	Line int
+	Text string
 }
 
-func (m *Model) matches(query string) []SearchResult {
-	var candidates []string
-	var all []SearchResult
-	for a, app := range m.Apps {
-		for f, file := range app.Files {
-			all = append(all, SearchResult{a, f, app.Name, file})
-			candidates = append(candidates, app.Name+" "+filepath.Base(file.Path))
+type searchMsg struct {
+	Generation uint64
+	Results    []SearchResult
+	Selection  SearchResult
+	Error      string
+}
+
+func searchPath(path, home string) string {
+	relative, err := filepath.Rel(home, path)
+	if home != "" && err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "~/" + filepath.ToSlash(relative)
+	}
+	return path
+}
+
+func (m *Model) searchSelection() SearchResult {
+	if len(m.SearchResults) == 0 {
+		return SearchResult{}
+	}
+	return m.SearchResults[min(m.ResultIndex, len(m.SearchResults)-1)]
+}
+
+func (m *Model) startSearch(preserveSelection bool) tea.Cmd {
+	if !m.Searching {
+		return nil
+	}
+	if m.cancelSearch != nil {
+		m.cancelSearch()
+	}
+	m.SearchGeneration++
+	generation := m.SearchGeneration
+	selection := SearchResult{}
+	if preserveSelection {
+		selection = m.searchSelection()
+	} else {
+		m.SearchResults = nil
+		m.ResultIndex = 0
+		m.loadPreview()
+		m.startWatch()
+	}
+	m.SearchError = ""
+	m.SearchBusy = false
+	query := m.Search.Value()
+	expression, err := regexp.Compile(query)
+	if err != nil || (m.SearchMode == ContentSearch && query == "") {
+		m.SearchResults = nil
+		m.ResultIndex = 0
+		m.loadPreview()
+		m.startWatch()
+		if err != nil {
+			m.SearchError = "Invalid regex: " + err.Error()
+		}
+		return nil
+	}
+	var candidates []discovery.File
+	seen := map[string]bool{}
+	for _, app := range m.Apps {
+		for _, file := range app.Files {
+			key := platform.PathKey(file.Path)
+			if !seen[key] {
+				candidates = append(candidates, file)
+				seen[key] = true
+			}
 		}
 	}
-	if query == "" {
-		return all
+	ctx, cancel := context.WithCancel(context.Background())
+	m.cancelSearch = cancel
+	m.SearchBusy = true
+	mode, home := m.SearchMode, m.Home
+	return func() tea.Msg {
+		result := searchMsg{Generation: generation, Selection: selection}
+		var failures []string
+		for _, file := range candidates {
+			if ctx.Err() != nil {
+				return result
+			}
+			if mode == PathnameSearch {
+				if expression.MatchString(file.Path) || expression.MatchString(searchPath(file.Path, home)) {
+					result.Results = append(result.Results, SearchResult{File: file})
+				}
+				continue
+			}
+			matches, err := files.SearchContent(ctx, file.Path, expression)
+			if err != nil {
+				if ctx.Err() != nil {
+					return result
+				}
+				failures = append(failures, fmt.Sprintf("%s: %v", searchPath(file.Path, home), err))
+				continue
+			}
+			for _, match := range matches {
+				result.Results = append(result.Results, SearchResult{File: file, Line: match.Line, Text: match.Text})
+			}
+		}
+		if len(failures) > 0 {
+			result.Error = "Could not search " + strings.Join(failures, " · ")
+		}
+		return result
 	}
-	var results []SearchResult
-	for _, match := range fuzzy.Find(query, candidates) {
-		results = append(results, all[match.Index])
-	}
-	return results
 }
+
+func (m *Model) applySearch(msg searchMsg) tea.Cmd {
+	if !m.Searching || msg.Generation != m.SearchGeneration {
+		return nil
+	}
+	m.SearchResults = msg.Results
+	m.SearchError = msg.Error
+	m.SearchBusy = false
+	m.ResultIndex = 0
+	for i, result := range msg.Results {
+		if result.File.Path == msg.Selection.File.Path && result.Line == msg.Selection.Line {
+			m.ResultIndex = i
+			break
+		}
+	}
+	return m.selectionChanged()
+}
+
+func (m *Model) leaveSearch() {
+	if m.cancelSearch != nil {
+		m.cancelSearch()
+		m.cancelSearch = nil
+	}
+	m.SearchGeneration++
+	m.Searching = false
+	m.SearchBusy = false
+	m.SearchResults = nil
+	m.SearchError = ""
+	m.ResultIndex = 0
+	m.Search.SetValue("")
+	m.Search.Blur()
+}
+
 func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
 		case "esc":
-			m.Searching = false
-			m.Search.SetValue("")
-			return m, nil
-		case "down":
-			m.ResultIndex++
-			return m, nil
-		case "up":
-			m.ResultIndex = max(0, m.ResultIndex-1)
-			return m, nil
+			m.leaveSearch()
+			m.Preview = files.Page{}
+			return m, tea.Batch(m.loadPreview(), m.startWatch())
+		case "tab", "shift+tab":
+			if m.SearchMode == PathnameSearch {
+				m.SearchMode = ContentSearch
+			} else {
+				m.SearchMode = PathnameSearch
+			}
+			return m, m.startSearch(false)
+		case "down", "up":
+			if len(m.SearchResults) == 0 {
+				return m, nil
+			}
+			delta := 1
+			if key.String() == "up" {
+				delta = -1
+			}
+			m.ResultIndex = max(0, min(len(m.SearchResults)-1, m.ResultIndex+delta))
+			return m, m.selectionChanged()
+		case "ctrl+e":
+			return m, m.edit()
 		case "enter":
-			results := m.matches(m.Search.Value())
-			if len(results) > 0 {
-				r := results[min(m.ResultIndex, len(results)-1)]
-				m.AppIndex = r.AppIndex
-				m.FileIndex = r.FileIndex
-				m.Focus = 1
-				m.Searching = false
-				return m, m.selectionChanged()
+			result := m.searchSelection()
+			if result.File.Path == "" {
+				return m, nil
+			}
+			for a, app := range m.Apps {
+				for f, file := range app.Files {
+					if file.AppID == result.File.AppID && file.Path == result.File.Path {
+						m.AppIndex, m.FileIndex, m.Focus = a, f, 1
+						m.leaveSearch()
+						return m, m.selectionChanged()
+					}
+				}
 			}
 			return m, nil
 		}
 	}
+	previous := m.Search.Value()
 	var cmd tea.Cmd
 	m.Search, cmd = m.Search.Update(msg)
-	m.ResultIndex = 0
+	if m.Search.Value() != previous {
+		return m, tea.Batch(cmd, m.startSearch(false))
+	}
 	return m, cmd
 }

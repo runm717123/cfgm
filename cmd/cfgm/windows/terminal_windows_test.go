@@ -77,7 +77,7 @@ func launch(t *testing.T, editor bool) (*terminal, string) {
 	t.Cleanup(func() { input.Close(); command.Process.Kill(); command.Wait() })
 	term.wait(t, "Ctrl+O config", 5*time.Second)
 	term.input.Write([]byte("/codex"))
-	term.wait(t, "> codex", 5*time.Second)
+	term.wait(t, "> ~/.codex/config.toml", 5*time.Second)
 	term.input.Write([]byte{13})
 	term.wait(t, "before", 5*time.Second)
 	term.input.Write([]byte{27})

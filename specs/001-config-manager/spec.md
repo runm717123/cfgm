@@ -40,11 +40,11 @@ As a terminal user, I want to find a configuration by typing part of its name an
 
 **Why this priority**: Search and preview help users identify the right file when an application has several configurations.
 
-**Independent Test**: Load a set of discovered files, find one with a non-contiguous search term, and inspect its contents using the keyboard.
+**Independent Test**: Load a set of discovered files, find one with a pathname regex or file-content regex, and inspect its contents using the keyboard.
 
 **Acceptance Scenarios**
 
-1. **Given** several applications and files, **when** the user enters a query with non-contiguous characters from an application name or filename, **then** matching entries are selectable and a filename match identifies its owning application.
+1. **Given** discovered configuration files, **when** the user enters a pathname regex or switches to a content regex, **then** matching paths or grouped matching lines are selectable and update the adjacent preview.
 2. **Given** a query with no matches, **when** the user clears it, **then** the unfiltered list returns.
 3. **Given** a readable file in a supported preview format, **when** the user selects it, **then** its current contents appear with syntax highlighting. A readable text file of an unrecognized format appears as plain text.
 4. **Given** the user navigates by keyboard and then resizes the terminal, **when** the layout changes, **then** the selected item is preserved and the user can still access each panel and see the available shortcuts.
@@ -101,7 +101,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 - **FR-004**: Missing candidates MUST be skipped. Inaccessible candidates MUST be reported without interrupting the rest of discovery. Symbolic links MUST be usable only when their target resolves to an accessible regular file. Broken or cyclic links MUST be skipped without a hang.
 - **FR-005**: The terminal interface MUST provide focusable application, file, and preview panels, clearly highlight selection and focus, and use a consistent dark style with readable text. It MUST adapt to terminal resizing and preserve the active selection while it remains available.
 - **FR-006**: Users MUST be able to switch panel focus, navigate, search, preview, request editing, dismiss dialogs, and exit using the keyboard. The interface MUST provide Vim-style navigation and display shortcuts for available actions.
-- **FR-007**: Search MUST match application names and filenames using fuzzy matching that supports non-contiguous character matches. Users MUST be able to select a result, see its application, and clear the query to restore browsing.
+- **FR-007**: Search MUST offer exactly two regex modes: full pathname by default and whole-file content. Show results beside a live preview, group content matches by file with line numbers, and highlight whole selected rows/lines. Tab changes mode; Up/Down selects; Enter opens; Ctrl+E edits; Esc returns to browsing. Regexes control case and whole-word matching without additional settings.
 - **FR-008**: The preview MUST show the selected file's current contents and provide syntax highlighting for TOML, JSON, Git configuration, Fish, and Lua. Other readable text files MUST have a plain-text preview.
 - **FR-009**: An explicit edit request MUST open the selected file using `VISUAL`, then `EDITOR` if `VISUAL` is unset or empty, then a platform-appropriate fallback if neither preference is set. A selection with spaces in its path MUST open as one file. Editor launch failures MUST be explained in a dismissible dialog.
 - **FR-010**: Config Manager MUST detect updates, replacements, and removal of the selected file while open and reflect the current contents or availability in the preview without a restart.
@@ -120,7 +120,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 ### Measurable Outcomes
 
 - **SC-001**: On each supported operating system, a standard user can discover 100% of the present, readable built-in fixture files at supported paths on first launch without manual registration.
-- **SC-002**: In a usability check with at least five terminal users, at least 80% can find a named configuration using fuzzy search, preview it, and open it in an editor by keyboard within 60 seconds on their first attempt.
+- **SC-002**: In a usability check with at least five terminal users, at least 80% can find a named configuration using pathname/content regex search, preview it, and open it in an editor by keyboard within 60 seconds on their first attempt.
 - **SC-003**: On each supported operating system, median time from launch to a responsive application list is at most 1 second across 10 launches against a local fixture with the five automatically discovered and 20 custom files under normal system load.
 - **SC-004**: In acceptance checks on all three supported operating systems, the selected preview reflects an external edit, replacement, or removal within 2 seconds in every trial on a local filesystem.
 - **SC-005**: In all acceptance checks for launch, browsing, preview, search, and editor launch failure, inspected file content stays byte-for-byte unchanged.
@@ -155,3 +155,10 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 
 - Default automatic discovery scans per-user application configuration locations and home hidden entries. It must not add machine-wide system/OS configuration roots such as /etc, shared XDG_CONFIG_DIRS, PROGRAMDATA, or global /Library paths.
 - Existing explicit registrations and custom scan directories remain intentional user choices. Add no configuration option or application-name guessing rule for this change.
+
+## Approved replacement — regex search UI
+
+- Replace the existing fuzzy search. Exactly two modes: pathname by default, and whole-file content, switched with Tab. Both interpret the input as a regular expression; whole-word/case behavior is expressed in the regex, with no extra options.
+- Follow the supplied reference images: Global Search header, shared query field and Pathname/Content selector, counts, Results and Preview panes, pathname rows or content matches grouped by file with line numbers. The selected result updates the preview. Highlight the whole selected row/line, without highlighting matching substrings.
+- Up/Down selects a result, Enter opens it in browsing, Ctrl+E edits the result, and Esc returns to browsing. Content search covers the complete discovered file, not just a preview page.
+- Preserve read-only search, responsive input and existing native code separation. Additional features or logic require user confirmation before implementation.

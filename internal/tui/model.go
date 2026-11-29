@@ -7,6 +7,7 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"cfgm/internal/catalog"
@@ -31,12 +32,20 @@ type Model struct {
 	confirm                    func() tea.Cmd
 	Search                     textinput.Model
 	Searching                  bool
+	SearchMode                 SearchMode
+	SearchResults              []SearchResult
+	SearchError                string
+	SearchBusy                 bool
+	SearchGeneration           uint64
+	cancelSearch               context.CancelFunc
+	cancelPreview              context.CancelFunc
 	ResultIndex                int
 	Preview                    files.Page
 	PageIndex, Scroll          int
 	Generation                 uint64
 	Selection                  uint64
 	Getenv                     func(string) string
+	Home                       string
 	cancelWatch                context.CancelFunc
 	changes                    <-chan struct{}
 	Rescan                     func(context.Context, func(discovery.Update))
@@ -49,9 +58,15 @@ type Model struct {
 
 func New(apps []discovery.Application, c *catalog.Document, diagnostics []string) *Model {
 	input := textinput.New()
-	input.Prompt = "Search: "
+	input.Prompt = "/ "
 	input.SetWidth(60)
-	return &Model{Apps: apps, Catalog: c, Diagnostics: diagnostics, Width: 100, Height: 30, Search: input, Getenv: os.Getenv}
+	styles := input.Styles()
+	styles.Focused.Text = lipgloss.NewStyle().Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#1a1b26"))
+	styles.Focused.Prompt = styles.Focused.Text.Foreground(lipgloss.Color("#7aa2f7"))
+	styles.Blurred = styles.Focused
+	input.SetStyles(styles)
+	home, _ := os.UserHomeDir()
+	return &Model{Apps: apps, Catalog: c, Diagnostics: diagnostics, Width: 100, Height: 30, Search: input, Getenv: os.Getenv, Home: home}
 }
 func (m *Model) Init() tea.Cmd { return tea.Batch(m.loadPreview(), m.startWatch(), m.startScan()) }
 func (m *Model) Selected() discovery.File {
@@ -67,6 +82,8 @@ func (m *Model) Selected() discovery.File {
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
+	case searchMsg:
+		return m, m.applySearch(msg)
 	case scanMsg:
 		return m, m.applyScan(msg)
 	case catalogReadyMsg:
@@ -89,6 +106,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.editorDone(msg)
 	case watchMsg:
 		if msg.Selection == m.Selection && !msg.Closed {
+			if m.Searching && m.SearchMode == ContentSearch {
+				return m, tea.Batch(m.startSearch(true), m.waitChange())
+			}
 			return m, tea.Batch(m.loadPreview(), m.waitChange())
 		}
 	case previewMsg:
@@ -99,6 +119,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.Width = msg.Width
 		m.Height = msg.Height
+		m.Search.SetWidth(max(1, m.searchInnerWidth()-28))
+		if m.Searching {
+			var inputCmd tea.Cmd
+			m.Search, inputCmd = m.Search.Update(msg)
+			return m, tea.Batch(inputCmd, m.loadPreview())
+		}
 	case tea.KeyPressMsg:
 		key := msg.String()
 		if key == "ctrl+c" || (key == "q" && (m.Width < 28 || m.Height < 10)) {
@@ -178,8 +204,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.CatalogOpen = true
 		case "/":
 			m.Searching = true
+			m.SearchMode = PathnameSearch
 			m.ResultIndex = 0
-			return m, m.Search.Focus()
+			m.Search.SetValue("")
+			m.Search.SetWidth(max(1, m.searchInnerWidth()-28))
+			return m, tea.Batch(m.Search.Focus(), m.startSearch(false))
 		case "esc":
 			m.Search.SetValue("")
 		case "pgdown":

@@ -18,10 +18,10 @@ type watchMsg struct {
 }
 
 func (m *Model) EditorCommand() *exec.Cmd {
-	return files.EditorCommand(platform.Editor(m.Getenv), m.Selected().Path)
+	return files.EditorCommand(platform.Editor(m.Getenv), m.currentFile().Path)
 }
 func (m *Model) edit() tea.Cmd {
-	if m.Selected().Path == "" {
+	if m.currentFile().Path == "" {
 		return nil
 	}
 	return tea.ExecProcess(m.EditorCommand(), func(err error) tea.Msg { return EditorDoneMsg{err} })
@@ -30,12 +30,15 @@ func (m *Model) editorDone(msg EditorDoneMsg) tea.Cmd {
 	if msg.Err != nil {
 		m.Dialog = fmt.Sprintf("Editor failed: %v\nSet VISUAL or EDITOR to one executable name or path.", msg.Err)
 	}
+	if m.Searching {
+		return m.startSearch(true)
+	}
 	return m.loadPreview()
 }
 func (m *Model) startWatch() tea.Cmd {
 	m.stopWatch()
 	m.Selection++
-	file := m.Selected()
+	file := m.currentFile()
 	if file.Path == "" {
 		return nil
 	}
@@ -54,6 +57,14 @@ func (m *Model) waitChange() tea.Cmd {
 }
 func (m *Model) Close() {
 	m.stopWatch()
+	if m.cancelSearch != nil {
+		m.cancelSearch()
+		m.cancelSearch = nil
+	}
+	if m.cancelPreview != nil {
+		m.cancelPreview()
+		m.cancelPreview = nil
+	}
 	if m.cancelScan != nil {
 		m.cancelScan()
 		m.cancelScan = nil

@@ -44,6 +44,7 @@ func newBrowser(getenv func(string) string) (*tui.Model, error) {
 	}
 	m := tui.New(apps, document, diagnostics)
 	m.Getenv = getenv
+	m.Home = roots.Home
 	m.Rescan = func(ctx context.Context, emit func(discovery.Update)) {
 		scanRoots, err := platform.Resolve(getenv)
 		if err != nil {

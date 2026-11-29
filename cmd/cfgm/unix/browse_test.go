@@ -13,3 +13,5 @@ func TestBinaryOpenExistingConfig(t *testing.T)   { runTerminalScenario(t, "open
 func TestBinaryConfigEditorFailure(t *testing.T) { runTerminalScenario(t, "open-config-failure") }
 
 func TestBinaryAutomaticDiscoveryAndRescan(t *testing.T) { runTerminalScenario(t, "discovery") }
+
+func TestBinaryRegexSearchModesAndLivePreview(t *testing.T) { runTerminalScenario(t, "search") }

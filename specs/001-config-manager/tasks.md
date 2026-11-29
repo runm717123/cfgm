@@ -180,3 +180,9 @@ T001–T034 are implemented and verified to the extent available on this Linux h
 ## User correction — omit system/OS configurations
 
 - [X] T050 Restrict default scan roots to per-user application config locations on Linux/macOS/Windows. Reproduce unwanted D-Bus/system discovery with a failing fixture, retain explicit custom registrations, update discovery docs/contracts, and verify tests and supported builds. Add no configuration setting.
+
+## Approved follow-up — two-mode regex search
+
+- [X] T051 Replace fuzzy matching with pathname (default) and whole-file content regex search. Add behavioral tests for full paths, regex controls/errors, complete-file reads, matching-line results, cancellation and read-only behavior.
+- [X] T052 Implement the reference search screen: input with Pathname/Content selector, Tab switching, result counts, results beside a live preview, content results grouped by pathname with line numbers, and whole-line selection highlighting. Keep arrows, Enter, Ctrl+E and Esc as shown; remove the old fuzzy implementation/dependency.
+- [X] T053 Integrate search with discovery updates, editor return, selected-file watches and resize; cover keyboard/preview behavior through terminal tests, update docs and verify race tests/vet/platform builds. Add no configuration or extra search options; confirm any added feature/logic with the user first.

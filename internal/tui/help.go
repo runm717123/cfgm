@@ -17,14 +17,20 @@ Tab / l  Next panel
 Shift+Tab / h  Previous panel
 j / Down, k / Up  Select an application/file or scroll preview
 PgDn / PgUp  Next/previous preview page
-/  Search applications and filenames
-Enter  Open the selected search result
-Esc  Clear search and return to browsing
+/  Open regex search (pathname by default)
 e  Open the selected configuration in your editor
 c  Manage saved catalog registrations
 r  Reload settings and rescan configuration directories
 ?  Read discovery and catalog diagnostics
 q  Quit browsing (also works in resize guidance)
+
+SEARCH
+Tab / Shift+Tab  Switch Pathname / Content
+Up / Down  Select a result and update its preview
+Enter  Open the selected search result in browsing
+Ctrl+E  Edit the selected search result
+Esc  Return to browsing
+Regex examples: \bword\b whole word, (?i)word ignore case
 
 CATALOG LIST
 a  Add a registration
@@ -45,7 +51,7 @@ Home / End  First/last shortcuts
 Enter / Esc  Close shortcuts
 
 TEXT INPUT (SEARCH AND FORMS)
-Ctrl+A / Home, Ctrl+E / End  Start/end of input
+Ctrl+A / Home, End  Start/end of input
 Left / Right, Ctrl+F  Move the cursor
 Ctrl+B  Move left in search (select built-in in forms)
 Alt+Left / Ctrl+Left / Alt+B  Previous word

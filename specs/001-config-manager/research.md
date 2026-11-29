@@ -34,11 +34,11 @@
 
 ## Search and preview
 
-**Decision** — Use sahilm/fuzzy v0.1.3 over application names and filenames. Carry the owning application ID and path through every result, using a stable tie break. Use Chroma v2.27.0 with explicit lexer selection for TOML, JSON, Fish, and Lua and its INI lexer for Git config. Verify Git section, key, value, and comment styles with fixtures. Use text fallback for unknown formats. Generate terminal styling after escaping control characters from file content and display paths. Read and render only the selected file, loading large previews in bounded pages. [sahilm/fuzzy source](https://github.com/sahilm/fuzzy/tree/v0.1.3), [Chroma v2.27.0](https://github.com/alecthomas/chroma/tree/v2.27.0), [Git configuration syntax](https://git-scm.com/docs/git-config#_syntax)
+**Decision** — Use Go's standard regexp package for the two approved search modes: full pathname by default, or complete file contents. Regex syntax supplies case and whole-word behavior; no separate toggles or modes are added. Show results beside a live preview, group content results by file and line number, and highlight complete selected rows/lines. Read one file at a time through cancellable commands and retain matching lines rather than a full corpus index. Content preview retains a line window. Ordinary browsing continues to use Chroma v2.27.0 for supported syntax and bounded preview pages. Escape file-supplied control characters before rendering. The fuzzy dependency is removed.
 
-**Rationale** — The fuzzy package provides the subsequence behavior from the brief. A maintained lexer library handles the documented formats with one dependency. Paging keeps disk and rendering work tied to the selected preview and bounds memory use.
+**Rationale** — The standard regex implementation covers the approved syntax without another dependency. Generations discard stale query/preview results. Full-file matching finds content beyond the byte-paged browse preview. Keeping the preview separate from matching avoids retaining rendered contents for every file.
 
-**Alternatives considered** — Custom fuzzy scoring and a separate lexer for each language add code and test burden. Keeping every file's rendered contents in memory scales with all discovered files.
+**Alternatives considered** — Keeping the fuzzy implementation would leave an unwanted third search behavior. Extra case/word controls, configurable result limits, and a persistent content index would expand the approved scope.
 
 ## Editor and external changes
 

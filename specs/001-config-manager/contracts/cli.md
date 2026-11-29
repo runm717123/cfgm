@@ -10,7 +10,7 @@ Run `cfgm` in an interactive terminal. It discovers explicit paths, starts backg
 | Show shortcuts | `Ctrl+K` opens/closes a scrollable list of all application shortcuts, preserving the underlying form/dialog. |
 | Focus another panel | `Tab` or `l` moves forward; `Shift+Tab` or `h` moves backward, wrapping between panels. |
 | Move selection or scroll preview | `j` and `k`, or the arrow keys |
-| Search applications and filenames | `/` enters search. Results identify the owning application. Use arrows to navigate results and `Enter` to select. `Esc` clears search and returns to browsing. |
+| Global regex search | `/` opens Pathname mode. Tab switches Pathname/Content. Up/Down updates the selected result and preview; Enter opens it in browsing, Ctrl+E edits it, and Esc returns. |
 | Edit selected configuration file | `e` from browsing |
 | Manage the catalog | `c` opens the catalog screen |
 | Dismiss or cancel | `Esc` closes the current dialog or leaves the catalog screen. It cancels a confirmation without applying the change. |
@@ -21,7 +21,7 @@ In the catalog screen, offer `a` to add, `e` to edit, and `d` to remove. Use a k
 ## Preview and editing
 
 - Preview uses syntax highlighting for `.toml`, `.json`, `.fish`, `.lua`, and Git configuration files. Recognize Git's built-in paths and use Git configuration highlighting for paths registered under Git when no other supported extension identifies the format. Other readable text uses plain text. Missing and inaccessible selections show their status in place of stale contents.
-- Search matches non-contiguous characters in application names or filenames. Clearing search restores the unfiltered applications. A query with no results shows an empty result state.
+- Search has exactly two regex modes: full pathname by default, and full file contents. The input row includes both mode labels, a result count appears below it, and Results/Preview panes appear side by side or stack when narrow. Content matches are grouped by pathname with line numbers; only the selected row/line is highlighted. Regex syntax supplies whole-word/case behavior (case-sensitive by default; `(?i)` ignores case). Invalid regexes appear inline. Content search covers the entire discovered file, not only the preview page. Repeated matches on a line appear once; multiline matches use their starting line. Empty pathname input lists files; empty content input waits for a regex. Changing queries, modes, or leaving cancels stale work. No fuzzy matcher or additional search settings remain.
 - The edit shortcut runs the executable named by nonempty `VISUAL`, then nonempty `EDITOR` if `VISUAL` is unset or empty. With neither set, it tries `vi` on Linux and macOS or `notepad.exe` on Windows. Each preference names one executable or an executable path. Config Manager passes the original absolute file path as one argument.
 - Editor launch or process failure returns the user to a dismissible error in the terminal UI. If the fallback is unavailable, the error explains how to set `VISUAL` or `EDITOR`.
 - Config Manager refreshes the selected preview on editor return and when an external process changes, replaces, or removes the selected file.

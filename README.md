@@ -41,7 +41,9 @@ Files show **Recognized**, **Detected**, or **Custom** source labels. Candidate 
 | Reload saved settings and rescan | `r` |
 | Next / previous panel | `Tab` or `l` / `Shift+Tab` or `h` |
 | Select an application/file or scroll preview | `j`/`k`, arrows |
-| Search application names and filenames | `/` |
+| Open pathname regex search | `/` |
+| Switch Pathname / Content search | `Tab` in search |
+| Edit the selected search result | `Ctrl+E` in search |
 | Select a search result | arrows, `Enter` |
 | Clear search or dismiss a dialog | `Esc` |
 | Load another 32 KiB preview page | `PgDn`, `PgUp` |
@@ -51,6 +53,14 @@ Files show **Recognized**, **Detected**, or **Custom** source labels. Candidate 
 | Exit from browsing / any screen | `q` / `Ctrl+C` |
 
 A narrow terminal shows one focused panel. Very small terminals show resize guidance and allow `q` to exit. Help can open over search, a form, or a confirmation without losing its state. It supports j/k, arrows, PgUp/PgDn, and Home/End; Esc, Enter, or Ctrl+K closes it.
+
+## Search
+
+Press `/` to open Global Search. There are two modes: **Pathname** (the default) searches full paths; **Content** searches the complete contents of discovered files. Press Tab to switch modes while keeping the query. Both use regular expressions, with case-sensitive matching by default. Use `(?i)model` to ignore case or `\bmodel\b` to match a whole word. There are no separate case or whole-word toggles.
+
+Results appear beside a live preview. Content results are grouped by file and show matching line numbers. Repeated matches on the same line produce one result; a regex spanning lines is represented by its starting line. Only the selected row and preview line are highlighted. Up/Down moves, Enter opens the result in browsing, Ctrl+E edits that file, and Esc returns to browsing. Search never rewrites file contents.
+
+Content search includes text beyond the normal 32 KiB preview page and has no line-length cutoff. It runs in the background; changing the query or leaving search cancels old work. Invalid regexes appear inline, and unreadable files do not hide matches in readable files. Binary property lists are skipped in content mode. On narrow terminals, the results and preview can stack vertically.
 
 ## Configure discovery
 

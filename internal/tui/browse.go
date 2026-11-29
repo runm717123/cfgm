@@ -64,16 +64,7 @@ func (m *Model) browseView() string {
 		help = "Tab/h/l focus · j/k · q quit\n/ search · e edit · c catalog\nCtrl+O config · Ctrl+K help"
 	}
 	if m.Searching {
-		results := m.matches(m.Search.Value())
-		m.ResultIndex = min(m.ResultIndex, max(0, len(results)-1))
-		var lines []string
-		for i, r := range results {
-			lines = append(lines, selectedLine(files.Safe(r.Name+" · "+r.File.Path), i == m.ResultIndex))
-		}
-		if len(lines) == 0 {
-			lines = append(lines, "No matches")
-		}
-		return clipLines(m.Search.View()+"\n"+strings.Join(visibleLines(lines, m.ResultIndex, m.Height-4), "\n")+"\nArrows select · Enter open · Esc clear", m.Width)
+		return m.searchView()
 	}
 	if len(m.Apps) == 0 {
 		lines := []string{"Config Manager", "No configuration files found yet.", "Ctrl+O create/open config · c manage catalog.", files.Safe(m.Catalog.Path)}

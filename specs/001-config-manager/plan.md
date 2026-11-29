@@ -16,7 +16,7 @@ Group operating-system-specific implementations, tests, and fixtures under expli
 | Area | Decision |
 |---|---|
 | Language and toolchain | Go 1.27, using stable Go 1.27.4 for the initial build and validation. |
-| Primary dependencies | Bubble Tea v2, Bubbles v2, Lip Gloss v2, fsnotify, and sahilm/fuzzy from the brief. Use Chroma v2 for syntax lexing and `go.yaml.in/yaml/v3` for the editable catalog. Planned release pins and tradeoffs are recorded in [research](research.md). |
+| Primary dependencies | Bubble Tea v2, Bubbles v2, Lip Gloss v2 and fsnotify from the brief. Regex search uses Go's standard regexp package; the fuzzy dependency is removed. Use Chroma v2 for syntax lexing and `go.yaml.in/yaml/v3` for the editable catalog. Planned release pins and tradeoffs are recorded in [research](research.md). |
 | Storage | One YAML catalog at the per-user platform location in the [catalog contract](contracts/catalog.md). Managed configuration files stay in their original locations. |
 | Testing | Go `testing`, temporary filesystem fixtures, `go test ./...`, and `go vet ./...`. Cover behavior across the CLI startup and terminal interaction boundaries. Run [native acceptance checks](quickstart.md) on all three OSes. |
 | Target | Linux, macOS, and Windows in an interactive terminal under a standard user account. |
@@ -99,7 +99,7 @@ internal/
 | Stage | Work and proof |
 |---|---|
 | Discovery and navigation | Bootstrap the Go module, platform facade and named OS folders, build-selected adapters, and core terminal entry point. Load built-in and valid persisted catalog entries, expand the [discovery matrix](contracts/discovery.md), and show the application and file panels. Verify native root/candidate rules in their owning folders, default/override roots, permission failures, link cases, empty state, keyboard focus, and resize. Covers FR-001–006 and FR-012 for discovery and browsing. |
-| Search and preview | Match names and filenames across the discovered list and retain file identity through search and layout changes. Load and style the selected preview on demand. Verify non-contiguous match and reset, supported formats and fallback, and read-only behavior. Covers FR-005–008 and FR-011. |
+| Search and preview | Match full paths or whole-file contents using regex and retain file/line identity through search and layout changes. Load the selected preview on demand and highlight the selected content line. Verify regex controls/errors, full-file reads, mode switching and reset, supported formats and fallback, and read-only behavior. Covers FR-005–008 and FR-011. |
 | External editor and refresh | Resolve fallback editors in the platform folders, pass the selected path as one argument, restore terminal focus when the editor returns, and watch the selected file through saves and replacements. Exercise launch failure, paths with spaces, update/replacement/removal, and unchanged bytes when nothing is saved. Covers FR-009–012. |
 | Catalog updates and release checks | Add keyboard forms for catalog registration edits and confirm removal. Persist through the same YAML file used for external edits. Verify both editing routes with relaunch, invalid entries, cancellation, and save failures. Document build, test, run, editor setup, and catalog editing in the root README. Run the [acceptance targets](quickstart.md#record-the-acceptance-targets) and record results. Covers FR-003 and FR-011–013. |
 

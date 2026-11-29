@@ -78,13 +78,6 @@ func (m *Model) applyScan(msg scanMsg) tea.Cmd {
 	if len(m.Apps) > 0 {
 		selectedApp = m.Apps[m.AppIndex].ID
 	}
-	var searchSelection discovery.File
-	if m.Searching {
-		results := m.matches(m.Search.Value())
-		if len(results) > 0 {
-			searchSelection = results[min(m.ResultIndex, len(results)-1)].File
-		}
-	}
 	m.ScanProgress = msg.Update.Progress
 	m.Scanning = !msg.Update.Progress.Done
 	apps := msg.Update.Apps
@@ -116,20 +109,13 @@ func (m *Model) applyScan(msg scanMsg) tea.Cmd {
 		m.Catalog = msg.Update.Catalog
 		m.CatalogIndex = min(m.CatalogIndex, max(0, len(m.Catalog.Entries)-1))
 	}
-	if m.Searching {
-		results := m.matches(m.Search.Value())
-		m.ResultIndex = min(m.ResultIndex, max(0, len(results)-1))
-		for i, result := range results {
-			if result.File.AppID == searchSelection.AppID && result.File.Path == searchSelection.Path {
-				m.ResultIndex = i
-				break
-			}
-		}
-	}
 	var commands []tea.Cmd
 	next := m.Selected()
-	if next.AppID != selected.AppID || next.Path != selected.Path {
+	if !m.Searching && (next.AppID != selected.AppID || next.Path != selected.Path) {
 		commands = append(commands, m.selectionChanged())
+	}
+	if m.Searching {
+		commands = append(commands, m.startSearch(true))
 	}
 	if m.Scanning {
 		commands = append(commands, m.WaitForScan())

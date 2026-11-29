@@ -1,4 +1,4 @@
-> The latest **Per-user application discovery scope** section records the current implementation. Earlier measurements and descriptions below are historical evidence for the preceding increments.
+> The latest **Two-mode regex search** section records the current implementation. Earlier measurements and descriptions below are historical evidence for the preceding increments.
 
 # Implementation validation — Config Manager MVP
 
@@ -253,3 +253,30 @@ Validation with GOCACHE=/tmp/cfgm-go-cache:
 - gofmt, git diff --check, and local README/discovery-document links: pass.
 
 README, automatic-discovery.md, discovery contract, specification, plan, data model and acceptance guidance now describe the per-user defaults. config.yml still contains only cfgm; no personal configuration or user-owned docs/why.md was edited.
+
+## Two-mode regex search — 2026-11-29
+
+T051–T053 replace fuzzy search with the two approved modes and reference UI. Pathname is the default and matches complete original/home-abbreviated paths, not application display names. Tab switches to full file-content regex search while retaining the query. Regex syntax supplies case and word controls; matching is case-sensitive by default. The sahilm/fuzzy dependency and its now-unused test dependency are removed; no dependency, configuration key, or additional mode is added.
+
+The Global Search screen includes the shared input and mode selector, counts, Results/Preview panes, and the reference shortcuts. Pathname results are paths. Content results are grouped by path with line numbers, deduplicating repeated occurrences on a line. A multiline regex is represented by its starting line. The selected result drives the adjacent preview; full selected rows/lines are highlighted without substring highlighting. Enter returns to browsing with that file selected; Ctrl+E edits the search result through the existing editor handoff; Esc restores browser selection. Narrow views can stack panes, and the usable 28x10 layout stays within its bounds.
+
+Content matching reads each entire discovered file with cancellation checks between chunks; there is no preview-page or Scanner line-length cutoff. It retains result lines, and the selected preview retains a line window. Changing query/mode, leaving search, or closing cancels obsolete work; generations reject late search/preview results. Discovery batches refresh current results without changing the query or result identity. Editor return and selected-file changes refresh matches/preview. Regex errors appear inline; file read failures preserve other results and report the problem. Binary property lists retain their existing unavailable-text policy.
+
+Behavioral evidence:
+
+- File tests cover matches beyond 32 KiB, 100,000-character lines, regex word/case controls, line numbers and one result per matching line, cancellation, missing files, binary plists and byte preservation.
+- Terminal model tests cover pathname-only matching, full and home-abbreviated paths, invalid regexes, exactly two modes, query preservation, live preview/selection, editor target ownership, Escape, stale requests, discovery updates, resize limits, full-row highlight coverage, and valid matches despite a missing file.
+- The real Unix binary test switches modes, finds three matching lines in two files, updates the preview on selection, observes an external selected-file change, edits the selected search result with Ctrl+E, finds a match at line 5002 with preceding preview context, and displays an invalid-regex error. Existing browse/editor/watch/config/help tests continue to pass.
+- Rendered ANSI model frames at 84x22 were visually inspected against both supplied references. Review artifacts are /tmp/cfgm-search-review/pathname.png and content.png (rendered model frames, not native macOS/Windows screenshots). The temporary capture test was removed.
+
+Verification used GOCACHE=/tmp/cfgm-go-cache:
+
+- go test -race -count=1 ./...: pass; all Linux/Unix test packages pass, including real binary keyboard/editor/watch scenarios, with no races reported.
+- go vet ./... and go mod verify: pass. go mod tidy removes the fuzzy module; no dependency was added.
+- Linux build /tmp/cfgm-regex-search-linux: pass.
+- Existing workspace ./cfgm binary rebuilt successfully for direct use after restarting the app.
+- macOS/Windows amd64 cross-builds /tmp/cfgm-regex-search-darwin and /tmp/cfgm-regex-search-windows.exe: pass.
+- Test compilation for every selected macOS/Windows package: pass. Native runtime and first-time human usability acceptance remain under T035.
+- gofmt, git diff --check, and local README/discovery-document links: pass.
+
+README, specification, plan, research decisions, CLI contract, data model and acceptance guidance describe the replacement. The requirements checklist remains unchanged at 16/16 checked. No implementation extension hooks exist. User-owned docs/why.md and config.yml were not changed.

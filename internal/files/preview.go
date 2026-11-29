@@ -15,10 +15,12 @@ import (
 )
 
 const PageBytes = 32 * 1024
+const binaryPreviewMessage = "Binary configuration file — text preview unavailable."
 
 type Page struct {
 	Plain, Styled string
 	Offset        int64
+	FirstLine     int
 	More          bool
 	Status        Status
 }
@@ -64,7 +66,7 @@ func Preview(path, appID string, page int) Page {
 		return result
 	}
 	if bytes.HasPrefix(buf[:n], []byte("bplist00")) {
-		result.Plain = "Binary configuration file — text preview unavailable."
+		result.Plain = binaryPreviewMessage
 		result.Styled = result.Plain
 		return result
 	}
