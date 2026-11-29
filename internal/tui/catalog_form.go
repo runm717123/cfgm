@@ -61,7 +61,7 @@ func (m *Model) formUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+s":
 			e := f.entry()
-			if len(e.Paths) == 0 && len(e.PlatformPaths) == 0 && len(f.Original.Paths) > 0 && f.OldID != "" && (e.Enabled == nil || *e.Enabled) {
+			if len(e.Paths) == 0 && len(e.PlatformPaths) == 0 && len(e.Directories) == 0 && len(e.PlatformDirectories) == 0 && len(f.Original.Paths) > 0 && f.OldID != "" && (e.Enabled == nil || *e.Enabled) {
 				m.Dialog = "Remove the final path and catalog registration " + f.OldID + "?\ny confirm · Esc cancel"
 				m.confirm = func() tea.Cmd { return m.saveEntry(f.OldID, nil) }
 				return m, nil

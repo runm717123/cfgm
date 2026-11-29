@@ -33,7 +33,7 @@ func (m *Model) editorDone(msg EditorDoneMsg) tea.Cmd {
 	return m.loadPreview()
 }
 func (m *Model) startWatch() tea.Cmd {
-	m.Close()
+	m.stopWatch()
 	m.Selection++
 	file := m.Selected()
 	if file.Path == "" {
@@ -53,6 +53,13 @@ func (m *Model) waitChange() tea.Cmd {
 	return func() tea.Msg { _, ok := <-ch; return watchMsg{generation, !ok} }
 }
 func (m *Model) Close() {
+	m.stopWatch()
+	if m.cancelScan != nil {
+		m.cancelScan()
+		m.cancelScan = nil
+	}
+}
+func (m *Model) stopWatch() {
 	if m.cancelWatch != nil {
 		m.cancelWatch()
 		m.cancelWatch = nil

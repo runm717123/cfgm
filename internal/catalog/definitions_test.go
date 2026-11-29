@@ -24,11 +24,11 @@ func TestUserDiscoveryOverrides(t *testing.T) {
 		replace bool
 		enabled *bool
 		want    int
-	}{{false, nil, 3}, {true, nil, 1}, {false, boolValue(false), 0}} {
-		d := &Document{Entries: []Entry{{ID: "git", Paths: []string{"~/work.conf"}, ReplacePaths: tc.replace, Enabled: tc.enabled}}}
+	}{{false, nil, 2}, {true, nil, 1}, {false, boolValue(false), 0}} {
+		d := &Document{Entries: []Entry{{ID: "cfgm", Paths: []string{"~/work.conf"}, ReplacePaths: tc.replace, Enabled: tc.enabled}}}
 		var paths []string
 		for _, def := range d.Definitions(roots) {
-			if def.ID == "git" {
+			if def.ID == "cfgm" {
 				paths = def.Paths
 			}
 		}
@@ -72,30 +72,26 @@ func TestOverrideSettingsSurviveSave(t *testing.T) {
 func TestEmbeddedConfigIsValidAndUsesPlatformPaths(t *testing.T) {
 	raw := []byte(defaults.DefaultConfig)
 	d := parse("config.yml", raw)
-	if d.Err != nil || len(d.Diagnostics) > 0 || len(d.Entries) != 5 {
+	if d.Err != nil || len(d.Diagnostics) > 0 || len(d.Entries) != len(BuiltinIDs()) {
 		t.Fatalf("%+v", d)
+	}
+	if len(d.Entries) != 1 || d.Entries[0].ID != "cfgm" || d.Discovery != nil {
+		t.Fatalf("base configuration must contain only cfgm: %+v", d)
 	}
 	home := t.TempDir()
 	xdg := filepath.Join(home, "xdg")
 	roaming := filepath.Join(home, "roaming")
-	local := filepath.Join(home, "local")
-	roots := platform.Roots{Home: home, XDG: filepath.Join(home, ".config"), OS: "windows", Environment: map[string]string{}, DefaultEnvironment: map[string]string{"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": filepath.Join(home, ".config")}}
-	check := func(wantGit, wantNeovim string) {
-		t.Helper()
-		paths := map[string][]string{}
-		for _, def := range Builtins(roots) {
-			paths[def.ID] = def.Paths
-		}
-		if paths["git"][1] != wantGit || paths["neovim"][0] != wantNeovim {
-			t.Fatal(paths)
+	for _, tc := range []struct{ os, path string }{
+		{"linux", filepath.Join(xdg, "cfgm", "config.yml")},
+		{"macos", filepath.Join(home, "Library", "Application Support", "cfgm", "config.yml")},
+		{"windows", filepath.Join(roaming, "cfgm", "config.yml")},
+	} {
+		roots := platform.Roots{Home: home, XDG: xdg, OS: tc.os, Environment: map[string]string{"APPDATA": roaming}}
+		definitions := (&Document{}).Definitions(roots)
+		if len(definitions) != 1 || len(definitions[0].Paths) != 1 || definitions[0].Paths[0] != tc.path {
+			t.Fatalf("%s: %+v", tc.os, definitions)
 		}
 	}
-	check(filepath.Join(home, ".config", "git", "config"), filepath.Join(home, "AppData", "Local", "nvim", "init.lua"))
-	roots.Environment["APPDATA"] = roaming
-	roots.Environment["LOCALAPPDATA"] = local
-	check(filepath.Join(roaming, "git", "config"), filepath.Join(local, "nvim", "init.lua"))
-	roots.Environment["XDG_CONFIG_HOME"] = xdg
-	check(filepath.Join(xdg, "git", "config"), filepath.Join(xdg, "nvim", "init.lua"))
 }
 
 func TestPlatformSpecificUserPaths(t *testing.T) {
@@ -120,9 +116,9 @@ func TestUserCanEnableAnApplicationDisabledInDefaults(t *testing.T) {
 func TestPlatformOnlyReplacementLeavesOtherDefaults(t *testing.T) {
 	home := t.TempDir()
 	roots := platform.Roots{Home: home, XDG: filepath.Join(home, ".config"), OS: "linux"}
-	d := &Document{Entries: []Entry{{ID: "git", ReplacePaths: true, PlatformPaths: map[string][]string{"windows": {"~/windows-only"}}}}}
+	d := &Document{Entries: []Entry{{ID: "cfgm", ReplacePaths: true, PlatformPaths: map[string][]string{"windows": {"~/windows-only"}}}}}
 	for _, def := range d.Definitions(roots) {
-		if def.ID == "git" && len(def.Paths) != 2 {
+		if def.ID == "cfgm" && (len(def.Paths) != 1 || def.Paths[0] != filepath.Join(roots.XDG, "cfgm", "config.yml")) {
 			t.Fatal(def)
 		}
 	}

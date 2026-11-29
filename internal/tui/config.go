@@ -42,6 +42,6 @@ func (m *Model) catalogEditorDone(msg CatalogEditorDoneMsg) {
 	} else if m.Catalog.Err != nil {
 		m.Dialog = fmt.Sprintf("Catalog %s: %v\nCtrl+O opens it again for repair.", m.Catalog.Path, m.Catalog.Err)
 	} else {
-		m.Dialog = "Catalog closed. Relaunch to apply discovery changes."
+		m.Dialog = "Catalog closed. Refreshing discovery."
 	}
 }

@@ -22,6 +22,7 @@ Enter  Open the selected search result
 Esc  Clear search and return to browsing
 e  Open the selected configuration in your editor
 c  Manage saved catalog registrations
+r  Reload settings and rescan configuration directories
 ?  Read discovery and catalog diagnostics
 q  Quit browsing (also works in resize guidance)
 

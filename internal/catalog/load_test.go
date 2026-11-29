@@ -15,7 +15,7 @@ func TestLoadEntries(t *testing.T) {
 	}{
 		{"", 0, 0, false},
 		{"applications:\n  - id: git\n    paths: ['~/git work']\n  - id: tool\n    name: Tool\n    paths: ['~/a', '~/b']\n", 2, 0, false},
-		{"applications:\n  - id: tool\n    paths: ['~/a']\n  - id: git\n    paths: ['relative']\n  - id: fish\n    paths: ['~/good']\n", 1, 2, false},
+		{"applications:\n  - id: tool\n    paths: ['~/a']\n  - id: git\n    paths: ['relative']\n  - id: fish\n    paths: ['~/good']\n", 2, 1, false},
 		{"applications:\n  - id: git\n    paths: ['~/a']\n  - id: git\n    paths: ['~/b']\n", 0, 2, false},
 		{"applications: [", 0, 0, true}, {"applications: wrong", 0, 0, true}, {"other: true", 0, 0, true}, {"[]", 0, 0, true}, {"---\napplications: []\n---\napplications: []", 0, 0, true},
 	}
@@ -53,7 +53,7 @@ func TestDiscoveryOptionsValidation(t *testing.T) {
 		{"id: git\n    enabled: false", true},
 		{"id: git\n    enabled: true", true},
 		{"id: git\n    replace_paths: false\n    paths: ['${XDG_CONFIG_HOME}/git/work']", true},
-		{"id: git\n    replace_paths: false\n    paths: ['${UNKNOWN}/git/work']", false},
+		{"id: git\n    replace_paths: false\n    paths: ['${INVALID-NAME}/git/work']", false},
 		{"id: git\n    enabled: 'false'", false},
 		{"id: git\n    replace_paths: true\n    paths: []", false},
 		{"id: git\n    paths_mode: replace\n    paths: ['~/git/work']", false},

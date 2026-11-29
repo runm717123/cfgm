@@ -59,7 +59,7 @@ func (m *Model) browseView() string {
 	if m.CatalogOpen {
 		return m.catalogView()
 	}
-	help := "Tab/h/l focus · j/k move · / search · e edit · c catalog · q quit\nCtrl+O config · Ctrl+K shortcuts"
+	help := "Tab/h/l focus · j/k move · / search · e edit · c catalog · q quit\nCtrl+O config · Ctrl+K shortcuts · r rescan"
 	if m.Width < 90 {
 		help = "Tab/h/l focus · j/k · q quit\n/ search · e edit · c catalog\nCtrl+O config · Ctrl+K help"
 	}
@@ -76,8 +76,8 @@ func (m *Model) browseView() string {
 		return clipLines(m.Search.View()+"\n"+strings.Join(visibleLines(lines, m.ResultIndex, m.Height-4), "\n")+"\nArrows select · Enter open · Esc clear", m.Width)
 	}
 	if len(m.Apps) == 0 {
-		lines := []string{"Config Manager", "No configuration files found.", "Ctrl+O create/open config · c manage catalog.", files.Safe(m.Catalog.Path)}
-		lines = append(lines, files.Safe(strings.Join(m.Diagnostics, "\n")))
+		lines := []string{"Config Manager", "No configuration files found yet.", "Ctrl+O create/open config · c manage catalog.", files.Safe(m.Catalog.Path)}
+		lines = append(lines, files.Safe(m.scanStatus()), files.Safe(strings.Join(m.Diagnostics, "\n")))
 		return clipLines(strings.Join(lines, "\n")+"\n"+help, m.Width)
 	}
 	width := (m.Width - 6) / 3
@@ -93,7 +93,7 @@ func (m *Model) browseView() string {
 		apps = append(apps, selectedLine(files.Safe(a.Name), i == m.AppIndex))
 	}
 	for i, f := range m.Apps[m.AppIndex].Files {
-		paths = append(paths, selectedLine(files.Safe(f.Path), i == m.FileIndex))
+		paths = append(paths, selectedLine("["+f.SourceLabel()+"] "+files.Safe(f.Path), i == m.FileIndex))
 	}
 	preview := m.Preview.Styled
 	if m.Preview.Status != "" && m.Preview.Status != files.Available {
@@ -101,7 +101,10 @@ func (m *Model) browseView() string {
 	}
 	lines := strings.Split(ansi.Hardwrap(preview, width, true), "\n")
 	scroll := min(m.Scroll, max(0, len(lines)-1))
-	preview = strings.Join(lines[scroll:min(len(lines), scroll+height-1)], "\n")
+	preview = strings.Join(lines[scroll:min(len(lines), scroll+max(1, height-2))], "\n")
+	if m.Selected().Reason != "" {
+		preview = clipLines(files.Safe(m.Selected().SourceLabel()+": "+m.Selected().Reason), width) + "\n" + preview
+	}
 	panels := []string{strings.Join(visibleLines(apps, m.AppIndex, height-1), "\n"), strings.Join(visibleLines(paths, m.FileIndex, height-1), "\n"), preview}
 	titles := []string{"Applications", "Files", fmt.Sprintf("Preview · page %d", m.PageIndex+1)}
 	var rendered []string
@@ -116,9 +119,9 @@ func (m *Model) browseView() string {
 		style := lipgloss.NewStyle().Width(width).Height(height).MaxHeight(height + 2).MaxWidth(width + 2).Border(lipgloss.RoundedBorder()).BorderForeground(color).Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#1a1b26"))
 		rendered = append(rendered, style.Render(clipLines(titles[i]+"\n"+text, width)))
 	}
-	diagnostic := ""
+	diagnostic := files.Safe(m.scanStatus())
 	if len(m.Diagnostics) > 0 {
-		diagnostic = files.Safe(m.Diagnostics[0]) + fmt.Sprintf(" (%d diagnostics; ? view all)", len(m.Diagnostics))
+		diagnostic += " · " + files.Safe(m.Diagnostics[0]) + fmt.Sprintf(" (%d diagnostics; ? view all)", len(m.Diagnostics))
 	}
 	return fmt.Sprintf("Config Manager\n%s\n%s\n%s\n%s", clipLines(files.Safe(m.Selected().Path), m.Width), lipgloss.JoinHorizontal(lipgloss.Top, rendered...), clipLines(diagnostic, m.Width), help)
 }

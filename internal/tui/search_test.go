@@ -33,7 +33,7 @@ func TestSearchOwnershipAndResize(t *testing.T) {
 		t.Fatal("lost selection")
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if m.Query != "" || len(m.Apps) != 2 {
+	if m.Search.Value() != "" || m.Searching || len(m.Apps) != 2 {
 		t.Fatal("reset failed")
 	}
 }

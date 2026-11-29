@@ -1,4 +1,4 @@
-"""Measure the native Unix binary on an isolated five-built-in/20-custom fixture."""
+"""Measure the native Unix binary on an isolated five-discovered/20-custom fixture."""
 import fcntl
 import hashlib
 import json

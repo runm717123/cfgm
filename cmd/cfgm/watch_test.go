@@ -16,6 +16,7 @@ func TestStalePreviewRejected(t *testing.T) {
 	p := filepath.Join(home, ".codex", "config.toml")
 	os.WriteFile(p, []byte("first"), 0600)
 	m, _ := newBrowser(env)
+	selectDiscoveredFile(t, m, p)
 	defer m.Close()
 	old := m.Init()
 	os.WriteFile(p, []byte("second"), 0600)

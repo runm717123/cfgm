@@ -27,7 +27,7 @@ func TestFiniteCandidates(t *testing.T) {
 func TestDoesNotWalkHome(t *testing.T) {
 	home := t.TempDir()
 	os.WriteFile(filepath.Join(home, "init.lua"), []byte("ignored"), 0600)
-	apps, _ := Discover(catalog.Builtins(platform.Roots{Home: home, XDG: filepath.Join(home, ".config")}), platform.Roots{Home: home})
+	apps, _ := Discover((&catalog.Document{}).Definitions(platform.Roots{Home: home, XDG: filepath.Join(home, ".config")}), platform.Roots{Home: home})
 	if len(apps) != 0 {
 		t.Fatal(apps)
 	}

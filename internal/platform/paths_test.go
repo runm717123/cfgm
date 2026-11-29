@@ -21,7 +21,7 @@ func TestDirectoryTemplates(t *testing.T) {
 			t.Fatalf("%s: %q %v", input, got, err)
 		}
 	}
-	for _, path := range []string{"${UNKNOWN}/file", "${HOME/file", "$HOME/file", "relative/file", "${HOME:-${UNKNOWN}}/file"} {
+	for _, path := range []string{"${UNKNOWN}/file", "${HOME/file", "$HOME/file", "relative/file", "${HOME:-${INVALID-NAME}}/file"} {
 		if _, err := Expand(path, roots); err == nil {
 			t.Fatalf("accepted %q", path)
 		}

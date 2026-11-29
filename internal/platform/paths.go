@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"cfgm/internal/platform/windows/pathsyntax"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -8,10 +9,13 @@ import (
 	"strings"
 )
 
-func Resolve(getenv func(string) string) (Roots, error) { return resolveRoots(getenv) }
+func Resolve(getenv func(string) string) (Roots, error) {
+	r, err := resolveRoots(getenv)
+	r.LookupEnv = getenv
+	return r, err
+}
 
-var directoryVariables = map[string]bool{"HOME": true, "USERPROFILE": true, "XDG_CONFIG_HOME": true, "APPDATA": true, "LOCALAPPDATA": true}
-var variableName = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+var variableName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // ValidatePath checks the supported, deliberately limited template syntax. It
 // never expands shell commands or arbitrary environment variables.
@@ -22,8 +26,6 @@ func ValidatePath(filePath string) error { return validatePath(filePath, false) 
 // Expand still checks the selected path against the actual native filesystem.
 func ValidatePathSyntax(filePath string) error { return validatePath(filePath, true) }
 
-var windowsAbsolute = regexp.MustCompile(`(?i)^(?:[a-z]:[\\/]|\\\\[^\\]+\\[^\\]+)`)
-
 func validatePath(filePath string, allowOtherSystems bool) error {
 	pathValue := filePath
 	if strings.Contains(pathValue, "$") {
@@ -33,7 +35,7 @@ func validatePath(filePath string, allowOtherSystems bool) error {
 		}
 		pathValue = masked
 	}
-	if allowOtherSystems && (path.IsAbs(pathValue) || windowsAbsolute.MatchString(pathValue)) {
+	if allowOtherSystems && (path.IsAbs(pathValue) || pathsyntax.IsAbsolute(pathValue)) {
 		return nil
 	}
 	if !filepath.IsAbs(pathValue) && !(strings.HasPrefix(pathValue, "~/") && len(pathValue) > 2) {
@@ -47,6 +49,12 @@ func Expand(path string, roots Roots) (string, error) {
 	}
 	expanded, err := expandVariables(path, func(name string, explicitFallback bool) (string, error) {
 		value := roots.Environment[name]
+		if value == "" && roots.LookupEnv != nil {
+			candidate := roots.LookupEnv(name)
+			if filepath.IsAbs(candidate) {
+				value = candidate
+			}
+		}
 		if value == "" && !explicitFallback {
 			value = roots.DefaultEnvironment[name]
 		}
@@ -106,7 +114,7 @@ func expandVariables(text string, lookup func(string, bool) (string, error), val
 		expression := text[2 : end-1]
 		text = text[end:]
 		name, fallback, hasFallback := strings.Cut(expression, ":-")
-		if !variableName.MatchString(name) || !directoryVariables[name] {
+		if !variableName.MatchString(name) {
 			return "", fmt.Errorf("unknown directory variable %q", name)
 		}
 		// Validate fallback expressions even when the primary variable is set.

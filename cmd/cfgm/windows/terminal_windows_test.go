@@ -75,7 +75,12 @@ func launch(t *testing.T, editor bool) (*terminal, string) {
 	}()
 	term := &terminal{command, input, chunks}
 	t.Cleanup(func() { input.Close(); command.Process.Kill(); command.Wait() })
+	term.wait(t, "Ctrl+O config", 5*time.Second)
+	term.input.Write([]byte("/codex"))
+	term.wait(t, "> codex", 5*time.Second)
+	term.input.Write([]byte{13})
 	term.wait(t, "before", 5*time.Second)
+	term.input.Write([]byte{27})
 	return term, path
 }
 func (term *terminal) wait(t *testing.T, text string, timeout time.Duration) {

@@ -6,4 +6,7 @@ type Roots struct {
 	Home, XDG, Catalog, OS string
 	Environment            map[string]string
 	DefaultEnvironment     map[string]string
+	DirectoryLists         map[string][]string
+	ConfigDirectories      []string
+	LookupEnv              func(string) string
 }

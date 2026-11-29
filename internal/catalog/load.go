@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"strings"
+	"unicode"
 
 	"go.yaml.in/yaml/v3"
 
@@ -23,6 +23,7 @@ type Document struct {
 	Err         error
 	Raw         []byte
 	Missing     bool
+	Discovery   *DiscoverySettings
 }
 
 func Load(path string) *Document {
@@ -63,6 +64,15 @@ func parse(path string, raw []byte) *Document {
 		d.Err = fmt.Errorf("catalog root must be a mapping")
 		return d
 	}
+	discoveryNode := nodeField(root, "discovery")
+	if discoveryNode != nil {
+		settings, err := decodeDiscovery(discoveryNode)
+		if err != nil {
+			d.Diagnostics = append(d.Diagnostics, "discovery: "+err.Error())
+		} else {
+			d.Discovery = settings
+		}
+	}
 	apps, err := applicationList(root)
 	if err != nil {
 		d.Err = err
@@ -91,9 +101,7 @@ func parse(path string, raw []byte) *Document {
 			d.Diagnostics = append(d.Diagnostics, fmt.Sprintf("applications[%d] (line %d): %v", i, record.Line, err))
 			continue
 		}
-		if BuiltinName(entry.ID) != "" {
-			entry.Name = ""
-		}
+
 		d.Entries = append(d.Entries, entry)
 	}
 	return d
@@ -111,36 +119,50 @@ func applicationList(root *yaml.Node) (*yaml.Node, error) {
 			apps = root.Content[i+1]
 		}
 	}
+	if apps == nil && nodeField(root, "discovery") != nil {
+		return &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}, nil
+	}
 	if apps == nil || apps.Kind != yaml.SequenceNode {
-		return nil, fmt.Errorf("catalog requires an applications list")
+		return nil, fmt.Errorf("catalog requires applications or discovery")
 	}
 	return apps, nil
 }
 func field(n *yaml.Node, key string) string {
-	if n.Kind != yaml.MappingNode {
-		return ""
-	}
-	for i := 0; i < len(n.Content); i += 2 {
-		if n.Content[i].Value == key {
-			return n.Content[i+1].Value
-		}
+	if value := nodeField(n, key); value != nil {
+		return value.Value
 	}
 	return ""
 }
 
-var identifier = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
-
 func Validate(e Entry) error {
-	if !identifier.MatchString(e.ID) {
-		return fmt.Errorf("ID must contain lowercase letters, digits and hyphens")
+	if e.ID == "" || strings.TrimSpace(e.ID) != e.ID || strings.ContainsAny(e.ID, "/\\") {
+		return fmt.Errorf("ID must be a nonempty directory name without path separators")
 	}
-	if BuiltinName(e.ID) == "" && strings.TrimSpace(e.Name) == "" {
-		return fmt.Errorf("custom application requires a name")
+	if e.Name != "" && strings.TrimSpace(e.Name) == "" {
+		return fmt.Errorf("name must be nonblank when provided")
 	}
-	disabled := e.Enabled != nil && !*e.Enabled
-	enableOnlyBuiltin := BuiltinName(e.ID) != "" && e.Enabled != nil && !e.ReplacePaths
-	if len(e.Paths) == 0 && len(e.PlatformPaths) == 0 && !disabled && !enableOnlyBuiltin {
-		return fmt.Errorf("paths must be a nonempty list unless enabled is false")
+	for _, r := range e.ID {
+		if unicode.IsControl(r) {
+			return fmt.Errorf("ID cannot contain control characters")
+		}
+	}
+	if len(e.Paths) == 0 && len(e.PlatformPaths) == 0 && e.ReplacePaths && (e.Enabled == nil || *e.Enabled) {
+		return fmt.Errorf("replace_paths requires at least one path")
+	}
+	for _, directory := range e.Directories {
+		if err := platform.ValidatePath(directory); err != nil {
+			return err
+		}
+	}
+	for os, paths := range e.PlatformDirectories {
+		if !validPlatform(os) {
+			return fmt.Errorf("unknown platform %q", os)
+		}
+		for _, p := range paths {
+			if err := platform.ValidatePathSyntax(p); err != nil {
+				return err
+			}
+		}
 	}
 	for os, paths := range e.PlatformPaths {
 		if os != "linux" && os != "macos" && os != "windows" {
@@ -171,7 +193,7 @@ func validateTypes(record *yaml.Node) error {
 	for i := 0; i < len(record.Content); i += 2 {
 		key, value := record.Content[i].Value, record.Content[i+1]
 		switch key {
-		case "id", "name", "paths", "platform_paths", "replace_paths", "enabled":
+		case "id", "name", "paths", "platform_paths", "directories", "platform_directories", "replace_paths", "enabled":
 		default:
 			return fmt.Errorf("unknown application field %q", key)
 		}
@@ -185,7 +207,7 @@ func validateTypes(record *yaml.Node) error {
 				return fmt.Errorf("%s must be true or false", key)
 			}
 		}
-		if key == "platform_paths" {
+		if key == "platform_paths" || key == "platform_directories" {
 			if value.Kind != yaml.MappingNode {
 				return fmt.Errorf("platform_paths must map platform names to path lists")
 			}
@@ -201,7 +223,7 @@ func validateTypes(record *yaml.Node) error {
 				}
 			}
 		}
-		if key == "paths" {
+		if key == "paths" || key == "directories" {
 			if value.Kind != yaml.SequenceNode {
 				return fmt.Errorf("paths must be a list of strings")
 			}
@@ -210,6 +232,18 @@ func validateTypes(record *yaml.Node) error {
 					return fmt.Errorf("each path must be a string")
 				}
 			}
+		}
+	}
+	return nil
+}
+
+func nodeField(n *yaml.Node, key string) *yaml.Node {
+	if n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i+1]
 		}
 	}
 	return nil

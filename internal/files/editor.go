@@ -1,11 +1,7 @@
 package files
 
-import (
-	"os/exec"
+import "os/exec"
 
-	"cfgm/internal/platform"
-)
-
-func EditorCommand(pref platform.Preference, path string) *exec.Cmd {
-	return exec.Command(pref.Executable, path)
+func EditorCommand(executable, path string) *exec.Cmd {
+	return exec.Command(executable, path)
 }

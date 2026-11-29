@@ -33,6 +33,9 @@ func (d *Document) Save(oldID string, entry *Entry) (*Document, error) {
 	if err != nil {
 		return fail(err)
 	}
+	if nodeField(proposed.Node.Content[0], "applications") == nil {
+		proposed.Node.Content[0].Content = append(proposed.Node.Content[0].Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "applications"}, apps)
+	}
 	index := -1
 	for i, n := range apps.Content {
 		id := field(n, "id")
@@ -53,9 +56,7 @@ func (d *Document) Save(oldID string, entry *Entry) (*Document, error) {
 		apps.Content = append(apps.Content[:index], apps.Content[index+1:]...)
 	} else {
 		copyEntry := *entry
-		if BuiltinName(entry.ID) != "" {
-			copyEntry.Name = ""
-		}
+
 		var node yaml.Node
 		if err := node.Encode(copyEntry); err != nil {
 			return fail(err)
@@ -117,10 +118,10 @@ func (d *Document) unchanged() error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("catalog changed or is unreadable; relaunch before editing: %w", err)
+		return fmt.Errorf("catalog changed or is unreadable; reload with r or Ctrl+O before editing: %w", err)
 	}
 	if d.Missing || !bytes.Equal(raw, d.Raw) {
-		return fmt.Errorf("catalog changed on disk; relaunch before editing")
+		return fmt.Errorf("catalog changed on disk; reload with r or Ctrl+O before editing")
 	}
 	return nil
 }

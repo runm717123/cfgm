@@ -38,7 +38,6 @@ func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch key.String() {
 		case "esc":
 			m.Searching = false
-			m.Query = ""
 			m.Search.SetValue("")
 			return m, nil
 		case "down":
@@ -55,7 +54,6 @@ func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.FileIndex = r.FileIndex
 				m.Focus = 1
 				m.Searching = false
-				m.Query = m.Search.Value()
 				return m, m.selectionChanged()
 			}
 			return m, nil

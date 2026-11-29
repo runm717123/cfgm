@@ -29,7 +29,7 @@ func TestDiscoveryContinuesAfterAccessAndLinkFailures(t *testing.T) {
 	if len(apps) != 1 || len(apps[0].Files) != 2 || len(diagnostics) != 1 {
 		t.Fatalf("%+v %v", apps, diagnostics)
 	}
-	if apps[0].Files[0].Path != good || apps[0].Files[1].Path != link || apps[0].Files[1].Target != good {
+	if apps[0].Files[0].Path != good || apps[0].Files[1].Path != link {
 		t.Fatal(apps)
 	}
 }

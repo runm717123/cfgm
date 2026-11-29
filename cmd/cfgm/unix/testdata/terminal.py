@@ -5,6 +5,10 @@ if scenario in ('failure','open-config-failure'):env['VISUAL']=os.path.join(home
 if scenario=='browse':
  os.makedirs(os.path.join(home,'.config','nvim'))
  open(os.path.join(home,'.config','nvim','init.lua'),'w').write('return {neovim_contents=true}\n')
+if scenario=='discovery':
+ os.makedirs(os.path.join(home,'.config','unregistered'))
+ open(os.path.join(home,'.config','unregistered','settings.toml'),'w').write("value = 'unknown_original'\n")
+ open(os.path.join(home,'.neovimconfig'),'w').write("value = 'standalone_value'\n")
 existing_catalog=b'applications: []\n# preserve this existing file\n'
 if scenario=='open-config-existing':
  os.makedirs(os.path.dirname(catalog),exist_ok=True)
@@ -29,18 +33,35 @@ def wait_for(token,timeout=5):
    if token in data:return
  raise AssertionError('missing '+repr(token)+' output='+repr(transcript[-12000:]))
 try:
+ wait_for(b'Ctrl+O config')
+ os.write(master,b'/codex');wait_for(b'> codex')
+ os.write(master,b'\r')
  wait_for(b'before')
+ os.write(master,b'\x1b');time.sleep(.1)
  path=os.path.join(home,'.codex','config.toml')
  original=open(path,'rb').read()
  if scenario=='editor':
   os.write(master,b'e');wait_for(b'editor_saved')
   assert open(path).read()=="name = 'editor_saved'\n"
+ elif scenario=='discovery':
+  os.write(master,b'/unregistered');wait_for(b'> unregistered')
+  os.write(master,b'\r');wait_for(b'unknown_original')
+  os.write(master,b'\x1b');time.sleep(.1)
+  os.makedirs(os.path.join(home,'.config','another-unregistered'))
+  open(os.path.join(home,'.config','another-unregistered','settings.yaml'),'w').write('value: newly_found\n')
+  os.write(master,b'r');time.sleep(.1)
+  os.write(master,b'/another-unregistered');wait_for(b'> another-unregistered')
+  os.write(master,b'\r');wait_for(b'newly_found')
+  os.write(master,b'\x1b');time.sleep(.1)
+  os.write(master,b'/neovimconfig');wait_for(b'Unnamed configurations')
+  os.write(master,b'\r');wait_for(b'standalone_value')
+  os.write(master,b'\x1b');time.sleep(.1)
  elif scenario=='open-config-failure':
   os.write(master,b'\x0f');wait_for(b'Editor failed')
   assert 'applications: []' in open(catalog).read()
   os.write(master,b'\x1b');time.sleep(.1)
  elif scenario in ('open-config-new','open-config-existing'):
-  os.write(master,b'\x0f');wait_for(b'Relaunch to apply discovery changes')
+  os.write(master,b'\x0f');wait_for(b'Refreshing discovery')
   assert open(catalog+'.opened').read()==catalog
   before=open(catalog+'.before','rb').read()
   if scenario=='open-config-existing':assert before==existing_catalog
@@ -53,7 +74,7 @@ try:
  elif scenario=='nosave':
   os.write(master,b'e');wait_for(b'before')
  elif scenario=='browse':
-  os.write(master,b'/nvm');wait_for(b'Neovim')
+  os.write(master,b'/nvm');wait_for(b'nvim')
   os.write(master,b'\r');wait_for(b'neovim_contents')
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',3,20,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'Resize terminal')
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',40,140,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'neovim_contents')
@@ -61,7 +82,7 @@ try:
   custom=os.path.join(home,'custom file.toml');open(custom,'w').write('unchanged\n')
   os.write(master,b'c');wait_for(b'No registrations')
   os.write(master,b'a');wait_for(b'Ctrl+B built-in/custom')
-  os.write(master,('custom-q\tTool/q\t'+custom).encode());os.write(master,b'\x13');wait_for(b'discover the saved')
+  os.write(master,('custom-q\tTool/q\t'+custom).encode());os.write(master,b'\x13');wait_for(b'Refreshing discovery')
   raw=open(catalog).read()
   assert 'custom-q' in raw and 'Tool/q' in raw and custom in raw,raw
   assert open(custom).read()=='unchanged\n'

@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"fmt"
-	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -11,17 +10,21 @@ import (
 )
 
 type Definition struct {
-	ID, Name string
-	Paths    []string
+	ID, Name                  string
+	Paths                     []string
+	Directories               []string
+	DefaultPaths, CustomPaths []string
+	Disabled, ReplacePaths    bool
 }
-
 type Entry struct {
-	ID            string              `yaml:"id"`
-	Name          string              `yaml:"name,omitempty"`
-	Paths         []string            `yaml:"paths,omitempty"`
-	PlatformPaths map[string][]string `yaml:"platform_paths,omitempty"`
-	ReplacePaths  bool                `yaml:"replace_paths,omitempty"`
-	Enabled       *bool               `yaml:"enabled,omitempty"`
+	ID                  string              `yaml:"id"`
+	Name                string              `yaml:"name,omitempty"`
+	Paths               []string            `yaml:"paths,omitempty"`
+	PlatformPaths       map[string][]string `yaml:"platform_paths,omitempty"`
+	Directories         []string            `yaml:"directories,omitempty"`
+	PlatformDirectories map[string][]string `yaml:"platform_directories,omitempty"`
+	ReplacePaths        bool                `yaml:"replace_paths,omitempty"`
+	Enabled             *bool               `yaml:"enabled,omitempty"`
 }
 
 var builtinEntries = readBuiltinEntries()
@@ -33,29 +36,28 @@ func readBuiltinEntries() []Entry {
 	if err := yaml.Unmarshal([]byte(defaults.DefaultConfig), &document); err != nil {
 		panic(fmt.Sprintf("invalid embedded config.yml: %v", err))
 	}
-	if len(document.Applications) == 0 {
-		panic("embedded config.yml requires applications")
-	}
 	seen := map[string]bool{}
 	for _, entry := range document.Applications {
-		if entry.ID == "" || strings.TrimSpace(entry.Name) == "" || seen[entry.ID] {
-			panic("embedded config.yml requires unique IDs and names")
+		if entry.ID == "" || seen[entry.ID] {
+			panic("embedded config.yml requires unique nonempty IDs")
 		}
 		seen[entry.ID] = true
 	}
 	return document.Applications
 }
-
 func BuiltinName(id string) string {
 	for _, entry := range builtinEntries {
 		if entry.ID == id {
-			return entry.Name
+			if entry.Name != "" {
+				return entry.Name
+			}
+			return entry.ID
 		}
 	}
 	return ""
 }
 func BuiltinIDs() []string {
-	ids := make([]string, 0, len(builtinEntries))
+	var ids []string
 	for _, entry := range builtinEntries {
 		ids = append(ids, entry.ID)
 	}
@@ -67,26 +69,49 @@ func entryPaths(entry Entry, roots platform.Roots) []string {
 	}
 	return entry.Paths
 }
-func Builtins(roots platform.Roots) []Definition {
-	return mergedDefinitions(builtinEntries, nil, roots)
+func entryDirectories(entry Entry, roots platform.Roots) []string {
+	if paths, ok := entry.PlatformDirectories[roots.OS]; ok {
+		return paths
+	}
+	return entry.Directories
 }
 func (d *Document) Definitions(roots platform.Roots) []Definition {
 	return mergedDefinitions(builtinEntries, d.Entries, roots)
 }
-func mergedDefinitions(baseEntries, overrides []Entry, roots platform.Roots) []Definition {
-	var definitions []Definition
-	disabled := map[string]bool{}
-	for _, entry := range baseEntries {
-		disabled[entry.ID] = entry.Enabled != nil && !*entry.Enabled
-		var paths []string
-		for _, path := range entryPaths(entry, roots) {
-			resolved, err := platform.Expand(path, roots)
-			if err != nil {
-				panic(fmt.Sprintf("invalid embedded path for %s: %v", entry.ID, err))
-			}
-			paths = append(paths, resolved)
+func (d *Document) Rules(roots platform.Roots) []Definition {
+	return mergeRules(builtinEntries, d.Entries, roots)
+}
+func mergedDefinitions(base, overrides []Entry, roots platform.Roots) []Definition {
+	var result []Definition
+	for _, definition := range mergeRules(base, overrides, roots) {
+		if !definition.Disabled {
+			result = append(result, definition)
 		}
-		definitions = append(definitions, Definition{entry.ID, entry.Name, paths})
+	}
+	return result
+}
+func mergeRules(base, overrides []Entry, roots platform.Roots) []Definition {
+	var definitions []Definition
+	for _, entry := range base {
+		definition := Definition{ID: entry.ID, Name: entry.Name, Disabled: entry.Enabled != nil && !*entry.Enabled}
+		if definition.Name == "" {
+			definition.Name = definition.ID
+		}
+		for _, path := range entryPaths(entry, roots) {
+			expanded, err := platform.Expand(path, roots)
+			if err != nil {
+				continue
+			}
+			definition.Paths = append(definition.Paths, expanded)
+			definition.DefaultPaths = append(definition.DefaultPaths, expanded)
+		}
+		for _, directory := range entryDirectories(entry, roots) {
+			expanded, err := platform.Expand(directory, roots)
+			if err == nil {
+				definition.Directories = append(definition.Directories, expanded)
+			}
+		}
+		definitions = append(definitions, definition)
 	}
 	for _, entry := range overrides {
 		index := -1
@@ -96,29 +121,29 @@ func mergedDefinitions(baseEntries, overrides []Entry, roots platform.Roots) []D
 				break
 			}
 		}
+		if index < 0 {
+			definitions = append(definitions, Definition{ID: entry.ID, Name: entry.ID})
+			index = len(definitions) - 1
+		}
+		definition := &definitions[index]
+		if entry.Name != "" {
+			definition.Name = entry.Name
+		}
 		if entry.Enabled != nil {
-			disabled[entry.ID] = !*entry.Enabled
+			definition.Disabled = !*entry.Enabled
 		}
 		paths := entryPaths(entry, roots)
-		if len(paths) == 0 && len(entry.PlatformPaths) > 0 {
-			// A platform-only user entry has no path changes on other platforms.
-			continue
-		}
-		if index >= 0 {
+		applicable := len(paths) > 0 || len(entry.PlatformPaths) == 0
+		if applicable {
+			definition.ReplacePaths = entry.ReplacePaths
 			if entry.ReplacePaths {
-				definitions[index].Paths = append([]string(nil), paths...)
+				definition.Paths = append([]string(nil), paths...)
 			} else {
-				definitions[index].Paths = append(definitions[index].Paths, paths...)
+				definition.Paths = append(definition.Paths, paths...)
 			}
-		} else {
-			definitions = append(definitions, Definition{entry.ID, entry.Name, append([]string(nil), paths...)})
+			definition.CustomPaths = append(definition.CustomPaths, paths...)
 		}
+		definition.Directories = append(definition.Directories, entryDirectories(entry, roots)...)
 	}
-	var enabled []Definition
-	for _, definition := range definitions {
-		if !disabled[definition.ID] {
-			enabled = append(enabled, definition)
-		}
-	}
-	return enabled
+	return definitions
 }

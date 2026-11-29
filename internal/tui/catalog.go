@@ -53,12 +53,15 @@ func (m *Model) catalogView() string {
 	if m.Form != nil {
 		return m.Form.view(m.Width, m.Height)
 	}
-	header := "Catalog · " + files.Safe(m.Catalog.Path) + "\nSaved changes take effect after relaunch."
+	header := "Catalog · " + files.Safe(m.Catalog.Path) + "\nSaved changes trigger a new scan."
 	var lines []string
 	for i, e := range m.Catalog.Entries {
 		name := e.Name
 		if name == "" {
 			name = catalog.BuiltinName(e.ID)
+			if name == "" {
+				name = e.ID
+			}
 		}
 		settings := ""
 		if e.ReplacePaths {

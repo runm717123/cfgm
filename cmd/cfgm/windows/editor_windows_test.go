@@ -33,7 +33,7 @@ func TestBinaryEditorFailure(t *testing.T) {
 func TestBinaryOpenConfigAndHelp(t *testing.T) {
 	term, path := launch(t, true)
 	term.input.Write([]byte{15})
-	term.wait(t, "Relaunch to apply discovery changes", 5*time.Second)
+	term.wait(t, "Refreshing discovery", 5*time.Second)
 	config := filepath.Join(filepath.Dir(filepath.Dir(path)), "roaming", "cfgm", "config.yml")
 	raw, err := os.ReadFile(config)
 	if err != nil || !strings.Contains(string(raw), "saved by config editor") {

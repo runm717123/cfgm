@@ -1,4 +1,4 @@
-package darwin_test
+package macos_test
 
 import (
 	"path/filepath"
@@ -21,10 +21,10 @@ func TestNativeCandidates(t *testing.T) {
 		return ""
 	})
 	c := map[string][]string{}
-	for _, def := range catalog.Builtins(r) {
+	for _, def := range (&catalog.Document{}).Definitions(r) {
 		c[def.ID] = def.Paths
 	}
-	if c["git"][0] != filepath.Join(home, ".gitconfig") || c["fish"][0] != filepath.Join(xdg, "fish", "config.fish") || len(c) != 5 {
+	if len(c) != 1 || len(c["cfgm"]) != 1 || c["cfgm"][0] != filepath.Join(home, "Library", "Application Support", "cfgm", "config.yml") {
 		t.Fatal(c)
 	}
 }

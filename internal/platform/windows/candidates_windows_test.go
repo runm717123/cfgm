@@ -2,7 +2,6 @@ package windows_test
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"cfgm/internal/catalog"
@@ -16,10 +15,10 @@ func TestCandidateMatrix(t *testing.T) {
 	env := map[string]string{"USERPROFILE": home, "APPDATA": roaming, "LOCALAPPDATA": local}
 	r, _ := platform.Resolve(func(k string) string { return env[k] })
 	c := map[string][]string{}
-	for _, def := range catalog.Builtins(r) {
+	for _, def := range (&catalog.Document{}).Definitions(r) {
 		c[def.ID] = def.Paths
 	}
-	if c["neovim"][0] != filepath.Join(local, "nvim", "init.lua") || !strings.EqualFold(c["git"][1], filepath.Join(roaming, "Git", "config")) || len(c) != 5 {
+	if len(c) != 1 || len(c["cfgm"]) != 1 || c["cfgm"][0] != filepath.Join(roaming, "cfgm", "config.yml") {
 		t.Fatal(c)
 	}
 }

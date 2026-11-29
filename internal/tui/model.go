@@ -30,7 +30,6 @@ type Model struct {
 	Form                       *CatalogForm
 	confirm                    func() tea.Cmd
 	Search                     textinput.Model
-	Query                      string
 	Searching                  bool
 	ResultIndex                int
 	Preview                    files.Page
@@ -40,6 +39,12 @@ type Model struct {
 	Getenv                     func(string) string
 	cancelWatch                context.CancelFunc
 	changes                    <-chan struct{}
+	Rescan                     func(context.Context, func(discovery.Update))
+	cancelScan                 context.CancelFunc
+	scanUpdates                <-chan discovery.Update
+	ScanGeneration             uint64
+	Scanning                   bool
+	ScanProgress               discovery.Progress
 }
 
 func New(apps []discovery.Application, c *catalog.Document, diagnostics []string) *Model {
@@ -48,7 +53,7 @@ func New(apps []discovery.Application, c *catalog.Document, diagnostics []string
 	input.SetWidth(60)
 	return &Model{Apps: apps, Catalog: c, Diagnostics: diagnostics, Width: 100, Height: 30, Search: input, Getenv: os.Getenv}
 }
-func (m *Model) Init() tea.Cmd { return m.selectionChanged() }
+func (m *Model) Init() tea.Cmd { return tea.Batch(m.loadPreview(), m.startWatch(), m.startScan()) }
 func (m *Model) Selected() discovery.File {
 	if len(m.Apps) == 0 {
 		return discovery.File{}
@@ -62,10 +67,13 @@ func (m *Model) Selected() discovery.File {
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
+	case scanMsg:
+		return m, m.applyScan(msg)
 	case catalogReadyMsg:
 		return m, m.catalogReady(msg)
 	case CatalogEditorDoneMsg:
 		m.catalogEditorDone(msg)
+		return m, m.startScan()
 	case savedMsg:
 		m.Saving = false
 		if msg.Err != nil {
@@ -74,7 +82,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.Catalog = msg.Document
 			m.Form = nil
 			m.CatalogIndex = min(m.CatalogIndex, max(0, len(m.Catalog.Entries)-1))
-			m.Dialog = "Catalog saved. Relaunch to discover the saved registrations."
+			m.Dialog = "Catalog saved. Refreshing discovery."
+			return m, m.startScan()
 		}
 	case EditorDoneMsg:
 		return m, m.editorDone(msg)
@@ -158,6 +167,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "e":
 			return m, m.edit()
+		case "r":
+			return m, m.startScan()
 		case "?":
 			m.Dialog = "Diagnostics\n" + strings.Join(m.Diagnostics, "\n")
 			if len(m.Diagnostics) == 0 {
@@ -170,7 +181,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ResultIndex = 0
 			return m, m.Search.Focus()
 		case "esc":
-			m.Query = ""
 			m.Search.SetValue("")
 		case "pgdown":
 			if m.Preview.More {

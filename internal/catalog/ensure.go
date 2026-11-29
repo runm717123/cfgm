@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 )
 
-const starterConfig = `# Your Config Manager discovery settings. Save and relaunch cfgm to apply.
+const starterConfig = `# Your Config Manager discovery settings. Save and return to cfgm to rescan.
 # Paths extend the built-in definitions unless replace_paths is true.
 # Use enabled: false to disable an application.
 # ~ means your home directory; ${XDG_CONFIG_HOME} means your settings directory.
@@ -17,8 +17,8 @@ const starterConfig = `# Your Config Manager discovery settings. Save and relaun
 #     paths:
 #       - '~/work/git.conf'
 #
-# Example: replace Neovim's default paths
-#   - id: neovim
+# Example: replace Neovim's automatically discovered paths
+#   - id: nvim
 #     replace_paths: true
 #     paths:
 #       - '~/dotfiles/neovim/init.lua'
@@ -29,6 +29,8 @@ const starterConfig = `# Your Config Manager discovery settings. Save and relaun
 #     paths:
 #       - '~/my-tool/settings.toml'
 #
+# Automatic directory scanning works even when applications is empty.
+# See docs/automatic-discovery.md for scan directories, filters and exclusions.
 # Replace [] below with a list of entries like the examples above.
 applications: []
 `

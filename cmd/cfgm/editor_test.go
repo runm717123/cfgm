@@ -20,7 +20,8 @@ func TestEditorPreferencesAndFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := []struct{ visual, editor, source, exe string }{{"visual editor", "other", "VISUAL", "visual editor"}, {"", "other", "EDITOR", "other"}, {"", "", "fallback", platform.Editor(func(string) string { return "" }).Executable}}
+	selectDiscoveredFile(t, m, p)
+	cases := []struct{ visual, editor, exe string }{{"visual editor", "other", "visual editor"}, {"", "other", "other"}, {"", "", platform.Editor(func(string) string { return "" })}}
 	for _, tc := range cases {
 		m.Getenv = func(k string) string {
 			if k == "VISUAL" {
@@ -33,7 +34,7 @@ func TestEditorPreferencesAndFailure(t *testing.T) {
 		}
 		pref := platform.Editor(m.Getenv)
 		c := m.EditorCommand()
-		if pref.Source != tc.source || c.Args[0] != tc.exe || len(c.Args) != 2 || c.Args[1] != p {
+		if pref != tc.exe || c.Args[0] != tc.exe || len(c.Args) != 2 || c.Args[1] != p {
 			t.Fatalf("%+v %v", pref, c.Args)
 		}
 	}

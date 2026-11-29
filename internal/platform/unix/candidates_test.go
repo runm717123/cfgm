@@ -10,7 +10,7 @@ import (
 	"cfgm/internal/platform"
 )
 
-func TestFiniteMatrix(t *testing.T) {
+func TestBundledConfigPath(t *testing.T) {
 	home := t.TempDir()
 	xdg := filepath.Join(home, "override")
 	r, _ := platform.Resolve(func(k string) string {
@@ -23,10 +23,10 @@ func TestFiniteMatrix(t *testing.T) {
 		return ""
 	})
 	c := map[string][]string{}
-	for _, def := range catalog.Builtins(r) {
+	for _, def := range (&catalog.Document{}).Definitions(r) {
 		c[def.ID] = def.Paths
 	}
-	if len(c) != 5 || len(c["git"]) != 2 || c["neovim"][0] != filepath.Join(xdg, "nvim", "init.lua") {
+	if len(c) != 1 || len(c["cfgm"]) != 1 || c["cfgm"][0] != r.Catalog {
 		t.Fatal(c)
 	}
 }

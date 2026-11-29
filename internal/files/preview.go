@@ -21,7 +21,6 @@ type Page struct {
 	Offset        int64
 	More          bool
 	Status        Status
-	Err           error
 }
 
 // Safe renders file-supplied control characters literally before adding styles.
@@ -43,13 +42,12 @@ func Safe(text string) string {
 }
 func Preview(path, appID string, page int) Page {
 	access := Inspect(path)
-	result := Page{Status: access.Status, Err: access.Err, Offset: int64(max(0, page)) * PageBytes}
+	result := Page{Status: access.Status, Offset: int64(max(0, page)) * PageBytes}
 	if access.Status != Available {
 		return result
 	}
 	f, err := os.Open(access.Target)
 	if err != nil {
-		result.Err = err
 		result.Status = Inaccessible
 		return result
 	}
@@ -57,14 +55,17 @@ func Preview(path, appID string, page int) Page {
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() {
 		result.Status = NonRegular
-		result.Err = err
 		return result
 	}
 	buf := make([]byte, PageBytes+1)
 	n, err := f.ReadAt(buf, result.Offset)
 	if err != nil && err != io.EOF {
-		result.Err = err
 		result.Status = Inaccessible
+		return result
+	}
+	if bytes.HasPrefix(buf[:n], []byte("bplist00")) {
+		result.Plain = "Binary configuration file — text preview unavailable."
+		result.Styled = result.Plain
 		return result
 	}
 	result.More = n > PageBytes

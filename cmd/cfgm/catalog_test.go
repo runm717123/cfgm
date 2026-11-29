@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"cfgm/internal/catalog"
+	"cfgm/internal/discovery"
 	"cfgm/internal/tui"
 )
 
@@ -34,7 +35,7 @@ func TestCatalogAcrossRelaunch(t *testing.T) {
 		t.Fatalf("%+v %s", m.Catalog, m.Dialog)
 	}
 	next, _ := newBrowser(env)
-	if len(next.Apps) != 1 || next.Selected().Path != file {
+	if !hasFile(next.Apps, file) {
 		t.Fatal(next.Apps)
 	}
 	press(next, "c")
@@ -50,7 +51,7 @@ func TestCatalogAcrossRelaunch(t *testing.T) {
 	}
 	next.Update(cmd())
 	final, _ := newBrowser(env)
-	if len(final.Apps) != 0 {
+	if hasFile(final.Apps, file) {
 		t.Fatal(final.Apps)
 	}
 	got, _ := os.ReadFile(file)
@@ -130,7 +131,7 @@ func TestOpenCatalogFromEmptyStartup(t *testing.T) {
 		t.Fatal(m.Catalog)
 	}
 	if len(m.Apps) != 0 {
-		t.Fatal("discovery changed before relaunch")
+		t.Fatal("results changed without processing scan messages")
 	}
 }
 
@@ -156,4 +157,15 @@ func TestConfigCreationFailureIsDismissible(t *testing.T) {
 	if string(after) != "unchanged" {
 		t.Fatal("creation failure changed existing bytes")
 	}
+}
+
+func hasFile(apps []discovery.Application, path string) bool {
+	for _, app := range apps {
+		for _, file := range app.Files {
+			if file.Path == path {
+				return true
+			}
+		}
+	}
+	return false
 }

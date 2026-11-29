@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -43,5 +44,14 @@ func newBrowser(getenv func(string) string) (*tui.Model, error) {
 	}
 	m := tui.New(apps, document, diagnostics)
 	m.Getenv = getenv
+	m.Rescan = func(ctx context.Context, emit func(discovery.Update)) {
+		scanRoots, err := platform.Resolve(getenv)
+		if err != nil {
+			emit(discovery.Update{Progress: discovery.Progress{Done: true, Incomplete: true}, Diagnostics: []string{err.Error()}})
+			return
+		}
+		document := catalog.Load(scanRoots.Catalog)
+		discovery.Scan(ctx, document, scanRoots, emit)
+	}
 	return m, nil
 }
