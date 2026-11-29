@@ -6,7 +6,9 @@ Run `cfgm` in an interactive terminal. It discovers configured paths and opens f
 
 | Action | Keyboard behavior |
 |---|---|
-| Focus another panel | `Tab` or `Shift+Tab` |
+| Open cfgm config | `Ctrl+O` creates the per-user catalog if absent and opens it in the configured editor; existing bytes are preserved before handoff. |
+| Show shortcuts | `Ctrl+K` opens/closes a scrollable list of all application shortcuts, preserving the underlying form/dialog. |
+| Focus another panel | `Tab` or `l` moves forward; `Shift+Tab` or `h` moves backward, wrapping between panels. |
 | Move selection or scroll preview | `j` and `k`, or the arrow keys |
 | Search applications and filenames | `/` enters search. Results identify the owning application. Use arrows to navigate results and `Enter` to select. `Esc` clears search and returns to browsing. |
 | Edit selected configuration file | `e` from browsing |
@@ -14,7 +16,7 @@ Run `cfgm` in an interactive terminal. It discovers configured paths and opens f
 | Dismiss or cancel | `Esc` closes the current dialog or leaves the catalog screen. It cancels a confirmation without applying the change. |
 | Exit | `q` from browsing. An exit shortcut remains visible in the resize state. |
 
-In the catalog screen, offer `a` to add, `e` to edit, and `d` to remove. Use a keyboard form to select a built-in application or enter a custom application's ID and name, and to enter or edit its paths. Show the save and cancel actions in the form. Printable characters in text inputs are input text. The catalog is usable even when no configuration files are discovered.
+In the catalog screen, offer `a` to add, `e` to edit, and `d` to remove. Use a keyboard form to select a built-in application or enter a custom application's ID and name, and to enter or edit its paths. Show the save and cancel actions in the form. Ctrl+R toggles `replace_paths` and Ctrl+D toggles `enabled`; preserve these settings and platform-specific paths on save. Printable characters in text inputs are input text. Ctrl+K remains available inside forms; Ctrl+O asks the user to finish/cancel an active draft first. The catalog is usable even when no configuration files are discovered.
 
 ## Preview and editing
 
@@ -23,3 +25,7 @@ In the catalog screen, offer `a` to add, `e` to edit, and `d` to remove. Use a k
 - The edit shortcut runs the executable named by nonempty `VISUAL`, then nonempty `EDITOR` if `VISUAL` is unset or empty. With neither set, it tries `vi` on Linux and macOS or `notepad.exe` on Windows. Each preference names one executable or an executable path. Config Manager passes the original absolute file path as one argument.
 - Editor launch or process failure returns the user to a dismissible error in the terminal UI. If the fallback is unavailable, the error explains how to set `VISUAL` or `EDITOR`.
 - Config Manager refreshes the selected preview on editor return and when an external process changes, replaces, or removes the selected file.
+
+## Shortcut list and catalog editor
+
+The shortcut list supports j/k, arrows, PgUp/PgDn, Home/End, and Enter/Esc; Ctrl+K also closes it. It never confirms an underlying destructive operation. Show Ctrl+O and Ctrl+K in startup/empty-state help. Ctrl+O shares VISUAL/EDITOR/fallback preference and terminal handoff with file editing. Initialization/editor errors are dismissible. Reload the catalog document and snapshot on return, report malformed YAML, and retain current discovery results until relaunch. Existing malformed catalogs may be opened for repair.

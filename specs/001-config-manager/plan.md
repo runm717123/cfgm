@@ -59,6 +59,8 @@ specs/001-config-manager/
 ### Source Code (planned)
 
 ```text
+config.yml             # shipped discovery definitions, including platform lists
+defaults.go            # embeds config.yml into the binary
 go.mod
 go.sum
 README.md
@@ -83,7 +85,7 @@ internal/
 
 ### Platform folder rules
 
-- All native path rules, environment conventions, fallback editors, and any OS-specific permission, link, process, or catalog-replacement operations belong in the matching platform folder. Keep OS-specific discovery candidate differences there too; `catalog` owns application identities and merges the selected candidates with user registrations.
+- All native path rules, environment conventions, fallback editors, and any OS-specific permission, link, process, or catalog-replacement operations belong in the matching platform folder. The user-approved root `config.yml` owns all declarative candidate paths and OS-specific candidate lists. Native Go packages resolve standard directory variables, home precedence, and native file/editor operations. `catalog` reads the embedded defaults and merges user registrations by ID, including replace_paths and enabled.
 - `linux/` owns Linux-only behavior, `windows/` owns Windows-only behavior, and `darwin/` owns macOS-only behavior. `unix/` holds rules actually shared by the two supported Unix systems. Share portable operations through Go's standard library rather than copying them into each folder.
 - `cmd/cfgm`, `catalog`, `discovery`, `files`, and `tui` consume the shared `platform` facade. Keep native branches and APIs out of those packages. The only OS-specific files outside the named folders are the facade's `select_<GOOS>.go` files, which only wire the selected adapter; they contain no path, editor, or filesystem policy.
 - Folder names make ownership visible but do not select files during a Go build. Use `_linux.go`, `_windows.go`, and `_darwin.go` suffixes or equivalent `//go:build` constraints for native implementations, tests, and selectors. Constrain Unix-only sources/tests with `//go:build linux || darwin`. Do not import an inactive native package. Keep leaf packages independent of the facade so selection introduces no import cycle.
@@ -105,3 +107,7 @@ internal/
 
 - Phase 0 — [Research and decisions](research.md)
 - Phase 1 — [Data model](data-model.md), [CLI contract](contracts/cli.md), [catalog contract](contracts/catalog.md), [discovery contract](contracts/discovery.md), and [quickstart](quickstart.md)
+
+## Approved discovery configuration and shortcut follow-up
+
+Move the source of built-in identities/candidates from Go maps to root `config.yml`, embedded with `defaults.go`. Both shipped and user records use id/name/paths, optional platform_paths, replace_paths (false by default), and enabled (true by default). Use ordinary paths and standard directory-variable names; no git_home or nvim_config placeholders. Preserve the finite discovery matrix, with Windows variable fallbacks declared in YAML. Add Ctrl+O to initialize/open the per-user catalog in the configured editor and Ctrl+K for an independent shortcut overlay. Preserve unsaved forms and confirmation dialogs across help. The catalog form retains advanced platform lists and exposes boolean toggles.

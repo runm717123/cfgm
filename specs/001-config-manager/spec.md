@@ -132,3 +132,11 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 - Custom paths refer to specific files. Editing the contents of discovered configuration files inside Config Manager, creating or deleting files for managed applications, and remote configurations are outside the MVP. Mouse input is optional.
 - The startup, idle memory, preview-update, and usability thresholds are initial targets selected for this specification.
 - Technology choices remain in the source brief for implementation planning. The project constitution applies, and discovery and catalog behavior require automated tests. Cross-component behaviors such as editor launch and external changes require coverage through the supported entry point.
+
+## Approved follow-up — declarative defaults and config shortcuts
+
+- Shipped discovery definitions live in repository-root `config.yml` and are embedded into the executable, replacing Go candidate/name maps.
+- User entries append by default (`replace_paths: false` or omitted); `replace_paths: true` replaces built-in paths. `enabled: false` suppresses discovery without changing managed files. Optional platform_paths keeps native candidate differences visible in the YAML.
+- Paths use ordinary absolute/home-relative paths or standard directory variables. No git_home or nvim_config placeholders are exposed. The application ID is neovim; its real on-disk nvim directory is preserved.
+- Ctrl+O creates a commented per-user catalog if missing and opens the original file with the configured editor. Existing bytes remain intact before handoff. Reload its editable snapshot on return and apply discovery changes on relaunch.
+- Ctrl+K displays a scrollable list of available shortcuts without losing a draft, search query, selection, or pending confirmation.
