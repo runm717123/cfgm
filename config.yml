@@ -1,0 +1,50 @@
+# Built-in discovery defaults. This file is bundled into cfgm at build time.
+# Customize the per-user cfgm/config.yml (Ctrl+O in the app), then relaunch.
+#
+# Paths are specific files; there is no recursive scan.
+# ~ means your personal folder. ${NAME} uses a standard directory variable.
+# ${NAME:-fallback} uses fallback when NAME is unset or not an absolute directory.
+# On Windows, HOME falls back to accessible HOMEDRIVE + HOMEPATH, then USERPROFILE.
+#
+# User entries match these IDs. Paths extend the defaults unless replace_paths
+# is true. Set enabled: false to disable an application. platform_paths selects
+# a different path list on linux, macos, or windows.
+applications:
+  - id: codex
+    name: Codex
+    paths:
+      - '~/.codex/config.toml'
+
+  - id: opencode
+    name: OpenCode
+    paths:
+      - '${XDG_CONFIG_HOME}/opencode/opencode.json'
+
+  - id: git
+    name: Git
+    paths:
+      - '${HOME}/.gitconfig'
+      - '${XDG_CONFIG_HOME}/git/config'
+    platform_paths:
+      windows:
+        - '${HOME}/.gitconfig'
+        # Absolute XDG override, then APPDATA, then HOME/.config.
+        - '${XDG_CONFIG_HOME:-${APPDATA:-${HOME}/.config}}/git/config'
+
+  - id: fish
+    name: Fish
+    paths:
+      - '${XDG_CONFIG_HOME}/fish/config.fish'
+
+  - id: neovim
+    name: Neovim
+    paths:
+      - '${XDG_CONFIG_HOME}/nvim/init.lua'
+    platform_paths:
+      windows:
+        # Absolute XDG override, then LOCALAPPDATA, then the profile default.
+        - '${XDG_CONFIG_HOME:-${LOCALAPPDATA:-${USERPROFILE}/AppData/Local}}/nvim/init.lua'
+  - id: cfgm
+    name: Config Manager
+    paths:
+      - "~/.config/cfgm/config.yml"
