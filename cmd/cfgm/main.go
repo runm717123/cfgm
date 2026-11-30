@@ -14,7 +14,15 @@ import (
 	"cfgm/internal/tui"
 )
 
-func run(getenv func(string) string, input io.Reader, output io.Writer) error {
+// Release builds set version from their Git tag through -ldflags.
+var version = "dev"
+
+func run(args []string, getenv func(string) string, input io.Reader, output io.Writer) error {
+	if len(args) == 1 && args[0] == "--version" {
+		_, err := fmt.Fprintln(output, "cfgm", version)
+		return err
+	}
+
 	m, err := newBrowser(getenv)
 	if err != nil {
 		return err
@@ -25,7 +33,7 @@ func run(getenv func(string) string, input io.Reader, output io.Writer) error {
 }
 
 func main() {
-	if err := run(os.Getenv, os.Stdin, os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Getenv, os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "cfgm:", err)
 		os.Exit(1)
 	}
