@@ -8,7 +8,6 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"cfgm/internal/catalog"
 	"cfgm/internal/discovery"
@@ -21,6 +20,7 @@ type Model struct {
 	Diagnostics                []string
 	AppIndex, FileIndex, Focus int
 	Width, Height              int
+	Version                    string
 	Dialog                     string
 	DialogScroll               int
 	CatalogOpen, Saving        bool
@@ -229,11 +229,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.Focus = (m.Focus + 2) % 3
 		case "j", "down":
 			if m.Focus == 2 {
-				width := (m.Width - 6) / 3
-				if m.Width < 90 {
-					width = m.Width - 2
-				}
-				m.Scroll = min(m.Scroll+1, max(0, len(strings.Split(ansi.Hardwrap(m.Preview.Styled, max(1, width), true), "\n"))-1))
+				rows, _ := m.browsePreviewRows(m.browseWidths()[2] - 4)
+				m.Scroll = min(m.Scroll+1, max(0, len(rows)-1))
 				return m, nil
 			}
 			m.move(1)
