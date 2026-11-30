@@ -318,3 +318,9 @@ Manual checks for the updated screens:
 - Error/success dialogs: invalid registration save, successful registration save, or an unavailable editor. Check text and dismissal.
 - Loading dialogs: open settings with Ctrl+O or save a registration; these may be brief.
 - Resize guidance: shrink below 28×10 and restore; also check narrow layouts while help or a form is open.
+
+### q dismisses dialogs — 2026-12-01
+
+q now matches Esc in shortcut/message dialogs, confirmations, and the catalog list. A dialog above a text input consumes q and closes only that dialog; search and registration fields continue to accept q as text. Browsing retains q to quit. Shortcut hints, README, and the terminal contract describe the distinction.
+
+Regression coverage checks layered help/confirmation/draft preservation, cancellation without executing the confirmation, return from the catalog, browsing quit, and q input in search plus ID/name/path fields. Validation: `GOCACHE=/tmp/cfgm-go-cache go test -count=1 ./...`, `go vet ./...`, formatting, and `git diff --check` passed. The workspace `./cfgm` executable was rebuilt for manual testing.

@@ -23,7 +23,7 @@ func (m *Model) saveEntry(oldID string, e *catalog.Entry) tea.Cmd {
 func (m *Model) catalogUpdate(key string) (tea.Model, tea.Cmd) {
 	entries := m.Catalog.Entries
 	switch key {
-	case "esc":
+	case "esc", "q":
 		m.CatalogOpen = false
 	case "j", "down":
 		if len(entries) > 0 {
@@ -44,7 +44,7 @@ func (m *Model) catalogUpdate(key string) (tea.Model, tea.Cmd) {
 	case "d":
 		if len(entries) > 0 {
 			e := entries[m.CatalogIndex]
-			m.Dialog = "Remove catalog registration " + e.ID + "?\n" + strings.Join(e.Paths, "\n") + "\ny confirm · Esc cancel"
+			m.Dialog = "Remove catalog registration " + e.ID + "?\n" + strings.Join(e.Paths, "\n") + "\ny confirm · Esc/q cancel"
 			m.confirm = func() tea.Cmd { return m.saveEntry(e.ID, nil) }
 		}
 	}
@@ -95,9 +95,9 @@ func (m *Model) catalogView() string {
 		entries = []string{muted("No registrations. Press a to add.")}
 	}
 	rows = append(rows, visibleLines(entries, m.CatalogIndex, m.Height-8-len(rows))...)
-	footer := "a add · e edit · d remove · Esc back · Ctrl+O config · Ctrl+K help"
+	footer := "a add · e edit · d remove · Esc/q back · Ctrl+O config · Ctrl+K help"
 	if m.Width < 75 {
-		footer = "a/e/d · Esc back · Ctrl+K help"
+		footer = "a/e/d · Esc/q back · Ctrl+K help"
 	}
 	card := framedView(fmt.Sprintf("Catalog · %d registrations", len(m.Catalog.Entries)), rows, footer, m.Width-2, m.Height-2)
 	return lipgloss.Place(m.Width, m.Height, lipgloss.Center, lipgloss.Center, card,

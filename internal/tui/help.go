@@ -24,7 +24,7 @@ Ctrl+O  Open app configuration
 General
 ?  Scan details
 Ctrl+K  Keyboard shortcuts
-Esc / Enter  Close dialog
+Esc / q / Enter  Close dialog
 q  Quit browsing
 Ctrl+C  Quit from any screen
 
@@ -41,18 +41,18 @@ a  Add a registration
 e  Edit the selected registration
 d  Remove the selected registration after confirmation
 j / Down, k / Up  Select a registration
-Esc  Return to browsing
+Esc / q  Return to browsing
 
 Dialogs
 y  Confirm the displayed removal
-Enter / Esc  Dismiss or cancel
+Enter / Esc / q  Dismiss or cancel
 j / Down, k / Up  Scroll a long message
 
 Shortcut list
 j / Down, k / Up  Scroll shortcuts
 PgDn / PgUp  Scroll one screen
 Home / End  First/last shortcuts
-Enter / Esc  Close shortcuts
+Enter / Esc / q  Close shortcuts
 
 Text input
 Ctrl+A / Home, End  Start/end of input
@@ -110,9 +110,9 @@ func (m *Model) helpView() string {
 	lines := m.helpLines()
 	height := m.modalPageHeight()
 	start := min(m.HelpScroll, max(0, len(lines)-height))
-	footer := "Press Esc or Ctrl+K to close · j/k scroll"
+	footer := "Esc / q / Ctrl+K close · j/k scroll"
 	if m.modalWidth() < 50 {
-		footer = "Esc close · j/k scroll"
+		footer = "Esc/q close · j/k scroll"
 	}
 	visible := lines[start:min(len(lines), start+height)]
 	// A section divider at the viewport edge would duplicate the footer rule.
@@ -124,7 +124,7 @@ func (m *Model) helpView() string {
 func (m *Model) helpUpdate(key string) (tea.Model, tea.Cmd) {
 	last := max(0, len(m.helpLines())-m.modalPageHeight())
 	switch key {
-	case "esc", "enter":
+	case "esc", "q", "enter":
 		m.HelpOpen = false
 	case "j", "down":
 		m.HelpScroll = min(last, m.HelpScroll+1)

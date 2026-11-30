@@ -166,7 +166,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.DialogScroll = 0
 				return m, action()
 			}
-			if key == "esc" || key == "enter" {
+			if key == "esc" || key == "q" || key == "enter" {
 				m.Dialog = ""
 				m.DialogScroll = 0
 				m.confirm = nil

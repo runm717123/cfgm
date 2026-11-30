@@ -41,9 +41,9 @@ func (m *Model) browseView() string {
 		return m.modalView("Config Manager", []string{accent("Opening your config…"), muted("Returning from the editor reloads discovery.")}, "Ctrl+C quit")
 	}
 	if m.Dialog != "" {
-		help := "j/k scroll · Enter/Esc dismiss · Ctrl+C quit"
+		help := "Enter/Esc/q dismiss · j/k scroll · Ctrl+C quit"
 		if m.confirm != nil {
-			help = "y confirm · Esc cancel · Ctrl+C quit"
+			help = "y confirm · Esc/q cancel · Ctrl+C quit"
 		}
 		title := "Config Manager"
 		if m.confirm != nil {
