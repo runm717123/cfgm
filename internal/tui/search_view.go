@@ -19,11 +19,11 @@ func (m *Model) searchInnerWidth() int {
 
 func searchLine(text string, width int, selected bool) string {
 	text = strings.ReplaceAll(files.Safe(text), "\n", "\\n")
-	style := lipgloss.NewStyle().Width(width).MaxWidth(width).Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#1a1b26"))
+	style := lipgloss.NewStyle().Width(width).MaxWidth(width).Foreground(browseText).Background(panelBackground)
 	if selected {
-		style = style.Background(lipgloss.Color("#33467c"))
+		style = style.Background(selectionBackground)
 	}
-	return style.Render(ansi.Truncate(text, max(1, width), "…"))
+	return renderWithBaseColors(style, ansi.Truncate(text, max(1, width), "…"))
 }
 
 func (m *Model) searchResultLines(width, height int) []string {
@@ -98,34 +98,34 @@ func (m *Model) searchPreviewLines(width, height int) []string {
 }
 
 func searchPanel(title string, rows []string, width, height int, active bool) string {
-	color := lipgloss.Color("#414868")
+	color := browseBorder
 	if active {
-		color = lipgloss.Color("#7aa2f7")
+		color = browseAccent
 	}
 	body := title
 	if len(rows) > 0 {
 		body += "\n" + strings.Join(rows, "\n")
 	}
 	return lipgloss.NewStyle().Width(width + 2).Height(height).MaxHeight(height).MaxWidth(width + 2).
-		Border(lipgloss.NormalBorder()).BorderForeground(color).
-		Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#1a1b26")).Render(body)
+		Border(lipgloss.NormalBorder()).BorderForeground(color).BorderBackground(panelBackground).
+		Foreground(browseText).Background(panelBackground).Render(body)
 }
 
 func (m *Model) searchView() string {
 	inner := m.searchInnerWidth()
-	rootStyle := lipgloss.NewStyle().Width(inner).Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#0e1016"))
+	rootStyle := lipgloss.NewStyle().Width(inner).Foreground(browseText).Background(browseBackground)
 	tabWidth := min(10, max(8, (inner-8)/2))
 	tab := func(label string, active bool) string {
-		style := lipgloss.NewStyle().Width(tabWidth).Align(lipgloss.Center).Foreground(lipgloss.Color("#737c99")).Background(lipgloss.Color("#1a1b26"))
+		style := lipgloss.NewStyle().Width(tabWidth).Align(lipgloss.Center).Foreground(browseMuted).Background(panelBackground)
 		if active {
-			style = style.Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#33467c"))
+			style = style.Foreground(browseText).Background(selectionBackground)
 		}
 		return style.Render(label)
 	}
 	tabs := tab("Pathname", m.SearchMode == PathnameSearch) + " " + tab("Content", m.SearchMode == ContentSearch)
 	queryWidth := max(1, inner-2*tabWidth-4)
-	query := lipgloss.NewStyle().Width(queryWidth).Background(lipgloss.Color("#1a1b26")).Render(ansi.Truncate(m.Search.View(), queryWidth, ""))
-	input := lipgloss.NewStyle().Width(inner).Background(lipgloss.Color("#1a1b26")).Border(lipgloss.NormalBorder()).BorderForeground(lipgloss.Color("#7aa2f7")).Render(query + " " + tabs)
+	query := lipgloss.NewStyle().Width(queryWidth).Background(panelBackground).Render(ansi.Truncate(m.Search.View(), queryWidth, ""))
+	input := lipgloss.NewStyle().Width(inner).Background(panelBackground).Border(lipgloss.NormalBorder()).BorderForeground(browseAccent).BorderBackground(panelBackground).Render(query + " " + tabs)
 	paths := map[string]bool{}
 	for _, result := range m.SearchResults {
 		paths[result.File.Path] = true
@@ -140,9 +140,9 @@ func (m *Model) searchView() string {
 	if m.SearchError != "" {
 		status += " · " + m.SearchError
 	}
-	statusColor := lipgloss.Color("#737c99")
+	statusColor := browseMuted
 	if m.SearchError != "" {
-		statusColor = lipgloss.Color("#f7768e")
+		statusColor = errorColor
 	}
 	status = rootStyle.Foreground(statusColor).Render(clipLines(strings.ReplaceAll(files.Safe(status), "\n", " "), inner))
 	framed := m.Height >= 14
@@ -165,14 +165,16 @@ func (m *Model) searchView() string {
 		preview := searchPanel("Preview", m.searchPreviewLines(rightWidth, paneHeight-3), rightWidth, paneHeight, false)
 		panels = lipgloss.JoinHorizontal(lipgloss.Top, results, " ", preview)
 	}
-	footer := rootStyle.Foreground(lipgloss.Color("#737c99")).Render(clipLines("Tab mode · ↑/↓ move · Enter open · Ctrl+E edit · Esc back", inner))
+	footer := rootStyle.Foreground(browseMuted).Render(clipLines("Tab mode · ↑/↓ move · Enter open · Ctrl+E edit · Esc back", inner))
 	title := rootStyle.Render(clipLines("Config Manager / Global Search", inner))
 	if framed {
 		blank := rootStyle.Render("")
 		body := title + "\n" + blank + "\n" + input + "\n" + status + "\n" + panels + "\n" + blank + "\n" + footer
-		return lipgloss.NewStyle().Width(m.Width).MaxWidth(m.Width).Padding(0, 1).
-			Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("#414868")).
-			Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#0e1016")).Render(body)
+		style := lipgloss.NewStyle().Width(m.Width).MaxWidth(m.Width).Padding(0, 1).
+			Border(lipgloss.RoundedBorder()).BorderForeground(browseBorder).BorderBackground(browseBackground).
+			Foreground(browseText).Background(browseBackground)
+		return renderWithBaseColors(style, body)
 	}
-	return clipLines(title+"\n"+input+"\n"+status+"\n"+panels+"\n"+footer, m.Width)
+	style := lipgloss.NewStyle().Width(m.Width).Height(m.Height).Foreground(browseText).Background(browseBackground)
+	return renderWithBaseColors(style, clipLines(title+"\n"+input+"\n"+status+"\n"+panels+"\n"+footer, m.Width))
 }

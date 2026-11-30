@@ -280,3 +280,57 @@ Verification used GOCACHE=/tmp/cfgm-go-cache:
 - gofmt, git diff --check, and local README/discovery-document links: pass.
 
 README, specification, plan, research decisions, CLI contract, data model and acceptance guidance describe the replacement. The requirements checklist remains unchanged at 16/16 checked. No implementation extension hooks exist. User-owned docs/why.md and config.yml were not changed.
+
+## Browse UI refresh — 2026-12-01
+
+The browse screen follows the supplied design with a `Config Manager (cfgm)` title, build version, selected path at the upper right, numbered panel borders, application file counts, filename/source/path rows, a wider numbered preview, line-range status, and a shortcut bar. Header paths abbreviate the home directory and shorten from the left to retain filenames. Preview line numbers and totals refer to the current bounded page, with page/more indicators for paged content. Narrow terminals retain a single focused panel.
+
+Behavior tests cover header updates on keyboard selection, long paths, wrapped preview scrolling, missing-file status, and empty/populated layouts at widths 28–140 and heights 10–40 across all three focus positions. A rendered 140×30 model frame was inspected against the reference.
+
+Validation with Go 1.27.4 on Linux AMD64 and `GOCACHE=/tmp/cfgm-go-cache`: `go test -count=1 ./...` passed, including Unix terminal interaction tests; `go vet ./...`, `gofmt`, and `git diff --check` passed. The workspace `./cfgm` binary was rebuilt and reports `cfgm dev` with `--version`.
+
+### Background color correction — 2026-12-01
+
+Nested foreground styles emitted ANSI resets that cleared surrounding background colors, leaving terminal-default black patches after file paths and source labels. Browse rendering now restores the surrounding foreground/background after nested resets at the row, panel, and screen boundaries. Selected rows retain their focus-dependent highlight.
+
+`TestBrowseFileRowsKeepPanelBackground` decodes the rendered ANSI frame into terminal cells and checks every file-panel body cell with application/file focus. Before the fix it failed on a path row with a default background; after the fix it passes. `GOCACHE=/tmp/cfgm-go-cache go test -count=1 ./...`, `go vet ./...`, and `git diff --check` pass. The workspace `./cfgm` binary was rebuilt successfully.
+
+The highlighted preview exposed a second reset spelling: Chroma emits `ESC[0m`, while Lip Gloss emits `ESC[m`. Rendering now normalizes both before restoring surrounding colors. `TestHighlightedPreviewKeepsPanelBackground` loads real Git, JSON, TOML, Fish, and Lua files through the preview command and checks all rendered preview-body backgrounds, including a wrapped Git value. All five fixtures failed before this correction and pass afterward. The full uncached suite, `go vet ./...`, formatting, and diff checks pass; `./cfgm` was rebuilt again.
+
+## Shared screen theme and shortcuts dialog — 2026-12-01
+
+Ctrl+K now opens a centered, rounded shortcuts dialog matching the supplied reference: grouped navigation/actions/general shortcuts, shaded key badges, right-aligned descriptions, section dividers, and a persistent close/scroll hint. The complete search/catalog/input shortcut reference remains available by scrolling. Help preserves the underlying search, draft, or pending confirmation.
+
+The existing browse palette now has a shared owner and also styles search, empty/populated catalog lists, add/edit forms and their inputs, diagnostics, confirmations, editor/save messages, opening/saving states, and resize guidance. Search borders and gaps have explicit backgrounds. Dialog text wraps to the card width, and scrolling can reach the final wrapped line. Tiny-terminal guidance is rendered before building screens that need a usable width.
+
+Automated checks cover screen dimensions and painted terminal-cell backgrounds at 28×10, 35×12, 60×24, 100×30, and 140×40; help grouping/centering; long diagnostic scrolling; newly added focused paths; and tiny terminals with help open. Existing keyboard/state-preservation and real Unix terminal scenarios pass. Rendered model frames for shortcuts, the catalog, and an edit form were visually inspected at 100×30; review captures are under `/tmp/cfgm-theme-review/` and are model renders, not native screenshots.
+
+Validation with Go 1.27.4 on Linux AMD64 and `GOCACHE=/tmp/cfgm-go-cache`: `go test -count=1 ./...`, `go vet ./...`, formatting, and `git diff --check` passed. The workspace `./cfgm` binary was rebuilt and reports `cfgm dev`.
+
+Manual checks for the updated screens:
+
+- Shortcuts: Ctrl+K from browsing, search, a form, and a confirmation; scroll with j/k, PgUp/PgDn, Home/End; close with Esc or Ctrl+K and check the underlying state.
+- Search: /, then Tab for Pathname/Content; check results, preview, empty matches, and an invalid regex such as `[`. Esc returns.
+- Catalog list: c; check both an empty catalog and saved registrations, including the selected row.
+- Add/edit registration: c then a/e; move through fields and add paths with Ctrl+N. Check focus, horizontal input scrolling, option toggles, save, and cancel.
+- Confirmations: d on a saved registration, or remove a saved path and press Ctrl+S. Check y/Enter/Esc behavior using disposable registrations.
+- Scan diagnostics: ?; check empty diagnostics and a long message, including scrolling to its end.
+- Error/success dialogs: invalid registration save, successful registration save, or an unavailable editor. Check text and dismissal.
+- Loading dialogs: open settings with Ctrl+O or save a registration; these may be brief.
+- Resize guidance: shrink below 28×10 and restore; also check narrow layouts while help or a form is open.
+
+### q dismisses dialogs — 2026-12-01
+
+q now matches Esc in shortcut/message dialogs, confirmations, and the catalog list. A dialog above a text input consumes q and closes only that dialog; search and registration fields continue to accept q as text. Browsing retains q to quit. Shortcut hints, README, and the terminal contract describe the distinction.
+
+Regression coverage checks layered help/confirmation/draft preservation, cancellation without executing the confirmation, return from the catalog, browsing quit, and q input in search plus ID/name/path fields. Validation: `GOCACHE=/tmp/cfgm-go-cache go test -count=1 ./...`, `go vet ./...`, formatting, and `git diff --check` passed. The workspace `./cfgm` executable was rebuilt for manual testing.
+
+## Numbered panel focus and shortcut audit — 2026-12-01
+
+While browsing, 1 focuses Applications, 2 Files, and 3 Preview. Repeated presses keep the same focus without resetting the selected file or preview position. The narrow layout displays the requested panel. Search/form inputs keep digits as text, and overlays, catalog lists, and busy states consume them without changing the underlying browse focus. The footer, shortcut dialog, README, and terminal contract include direct panel access.
+
+The displayed shortcut list and screen hints were audited against the application handlers and the pinned textinput implementation. Model tests exercise all 49 advertised text-editing key/context combinations, help scrolling in both directions and by page/Home/End, preview paging and its boundaries, catalog field navigation and built-in/custom selection, and direct panel focus from every initial focus. Existing tests cover search modes/results/editor handoff, catalog persistence, confirmations, q/Esc behavior, discovery/rescan, and Ctrl+O/Ctrl+K access. The real Unix browse scenario now resizes to 60 columns and sends 1, 3, and 2, verifying the corresponding panel titles appear.
+
+The Ctrl+V clipboard command returned `exit status 1` in this environment. Its unconditional paste hint was removed; clipboard behavior was left unchanged. This is an environment-specific failure, not evidence that every clipboard provider fails. The temporary clipboard probe was removed after recording the result. No other existing shortcut implementation was repaired, and no additional failing advertised binding was found in the handler audit.
+
+Validation with Go 1.27.4 on Linux AMD64 and `GOCACHE=/tmp/cfgm-go-cache`: `go test -count=1 ./...`, `go vet ./...`, formatting, and `git diff --check` passed. The workspace `./cfgm` executable was rebuilt and reports `cfgm dev`. For manual acceptance, press 1/2/3 repeatedly in wide/narrow browsing, type 123 in search/form inputs, and inspect Ctrl+K for the new focus shortcuts and absence of the Ctrl+V hint.

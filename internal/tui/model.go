@@ -7,8 +7,6 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"cfgm/internal/catalog"
 	"cfgm/internal/discovery"
@@ -21,6 +19,7 @@ type Model struct {
 	Diagnostics                []string
 	AppIndex, FileIndex, Focus int
 	Width, Height              int
+	Version                    string
 	Dialog                     string
 	DialogScroll               int
 	CatalogOpen, Saving        bool
@@ -60,11 +59,7 @@ func New(apps []discovery.Application, c *catalog.Document, diagnostics []string
 	input := textinput.New()
 	input.Prompt = "/ "
 	input.SetWidth(60)
-	styles := input.Styles()
-	styles.Focused.Text = lipgloss.NewStyle().Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#1a1b26"))
-	styles.Focused.Prompt = styles.Focused.Text.Foreground(lipgloss.Color("#7aa2f7"))
-	styles.Blurred = styles.Focused
-	input.SetStyles(styles)
+	styleInput(&input)
 	home, _ := os.UserHomeDir()
 	return &Model{Apps: apps, Catalog: c, Diagnostics: diagnostics, Width: 100, Height: 30, Search: input, Getenv: os.Getenv, Home: home}
 }
@@ -157,7 +152,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.Dialog != "" {
 			if key == "j" || key == "down" {
-				m.DialogScroll = min(m.DialogScroll+1, max(0, len(strings.Split(m.Dialog, "\n"))-1))
+				m.DialogScroll = min(m.DialogScroll+1, max(0, len(m.dialogLines())-m.modalPageHeight()))
 				return m, nil
 			}
 			if key == "k" || key == "up" {
@@ -171,7 +166,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.DialogScroll = 0
 				return m, action()
 			}
-			if key == "esc" || key == "enter" {
+			if key == "esc" || key == "q" || key == "enter" {
 				m.Dialog = ""
 				m.DialogScroll = 0
 				m.confirm = nil
@@ -188,6 +183,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.searchUpdate(msg)
 		}
 		switch key {
+		case "1":
+			m.Focus = 0
+		case "2":
+			m.Focus = 1
+		case "3":
+			m.Focus = 2
 		case "q":
 			m.Close()
 			return m, tea.Quit
@@ -229,11 +230,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.Focus = (m.Focus + 2) % 3
 		case "j", "down":
 			if m.Focus == 2 {
-				width := (m.Width - 6) / 3
-				if m.Width < 90 {
-					width = m.Width - 2
-				}
-				m.Scroll = min(m.Scroll+1, max(0, len(strings.Split(ansi.Hardwrap(m.Preview.Styled, max(1, width), true), "\n"))-1))
+				rows, _ := m.browsePreviewRows(m.browseWidths()[2] - 4)
+				m.Scroll = min(m.Scroll+1, max(0, len(rows)-1))
 				return m, nil
 			}
 			m.move(1)
