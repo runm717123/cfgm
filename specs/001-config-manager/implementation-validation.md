@@ -280,3 +280,19 @@ Verification used GOCACHE=/tmp/cfgm-go-cache:
 - gofmt, git diff --check, and local README/discovery-document links: pass.
 
 README, specification, plan, research decisions, CLI contract, data model and acceptance guidance describe the replacement. The requirements checklist remains unchanged at 16/16 checked. No implementation extension hooks exist. User-owned docs/why.md and config.yml were not changed.
+
+## Browse UI refresh — 2026-12-01
+
+The browse screen follows the supplied design with a `Config Manager (cfgm)` title, build version, selected path at the upper right, numbered panel borders, application file counts, filename/source/path rows, a wider numbered preview, line-range status, and a shortcut bar. Header paths abbreviate the home directory and shorten from the left to retain filenames. Preview line numbers and totals refer to the current bounded page, with page/more indicators for paged content. Narrow terminals retain a single focused panel.
+
+Behavior tests cover header updates on keyboard selection, long paths, wrapped preview scrolling, missing-file status, and empty/populated layouts at widths 28–140 and heights 10–40 across all three focus positions. A rendered 140×30 model frame was inspected against the reference.
+
+Validation with Go 1.27.4 on Linux AMD64 and `GOCACHE=/tmp/cfgm-go-cache`: `go test -count=1 ./...` passed, including Unix terminal interaction tests; `go vet ./...`, `gofmt`, and `git diff --check` passed. The workspace `./cfgm` binary was rebuilt and reports `cfgm dev` with `--version`.
+
+### Background color correction — 2026-12-01
+
+Nested foreground styles emitted ANSI resets that cleared surrounding background colors, leaving terminal-default black patches after file paths and source labels. Browse rendering now restores the surrounding foreground/background after nested resets at the row, panel, and screen boundaries. Selected rows retain their focus-dependent highlight.
+
+`TestBrowseFileRowsKeepPanelBackground` decodes the rendered ANSI frame into terminal cells and checks every file-panel body cell with application/file focus. Before the fix it failed on a path row with a default background; after the fix it passes. `GOCACHE=/tmp/cfgm-go-cache go test -count=1 ./...`, `go vet ./...`, and `git diff --check` pass. The workspace `./cfgm` binary was rebuilt successfully.
+
+The highlighted preview exposed a second reset spelling: Chroma emits `ESC[0m`, while Lip Gloss emits `ESC[m`. Rendering now normalizes both before restoring surrounding colors. `TestHighlightedPreviewKeepsPanelBackground` loads real Git, JSON, TOML, Fish, and Lua files through the preview command and checks all rendered preview-body backgrounds, including a wrapped Git value. All five fixtures failed before this correction and pass afterward. The full uncached suite, `go vet ./...`, formatting, and diff checks pass; `./cfgm` was rebuilt again.

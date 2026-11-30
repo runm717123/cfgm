@@ -4,6 +4,8 @@
 
 Run `cfgm` in an interactive terminal. It discovers explicit paths, starts background directory scanning, and opens focusable application, file, and preview panels. Visible help shows the shortcuts available in the current panel or dialog. A narrow terminal can show one focused panel at a time while preserving selection and panel access. Below the usable size the app shows resize guidance and an exit shortcut.
 
+The browse header displays `Config Manager (cfgm)` with the build version and the selected path aligned to the right. Home-relative paths use `~/`; long header paths are shortened from the left to retain the filename. Numbered, bordered Applications/Files/Preview panels use a wider preview area. Application rows include file counts. Each file shows its filename and source label with the path below it. Preview includes a filename/format header, line numbers, and a visible line range beneath the panels. Line numbers and totals are relative to the current 32 KiB preview page; paged content includes the page number and indicates when more content remains. The status row retains discovery progress and diagnostics, and the bottom shortcut bar includes config and shortcut-list access.
+
 | Action | Keyboard behavior |
 |---|---|
 | Open cfgm config | `Ctrl+O` creates the per-user catalog if absent and opens it in the configured editor; existing bytes are preserved before handoff. |
