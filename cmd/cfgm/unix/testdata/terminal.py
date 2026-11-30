@@ -99,6 +99,9 @@ try:
  elif scenario=='browse':
   os.write(master,b'/nvim');wait_for(b'> ~/.config/nvim/init.lua')
   os.write(master,b'\r');wait_for(b'neovim_contents')
+  fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',20,60,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'2 Files')
+  for key,title in [(b'1',b'1 Applications'),(b'3',b'3 Preview'),(b'2',b'2 Files')]:
+   os.write(master,key);wait_for(title)
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',3,20,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'Resize terminal')
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',40,140,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'neovim_contents')
  elif scenario=='catalog':

@@ -183,6 +183,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.searchUpdate(msg)
 		}
 		switch key {
+		case "1":
+			m.Focus = 0
+		case "2":
+			m.Focus = 1
+		case "3":
+			m.Focus = 2
 		case "q":
 			m.Close()
 			return m, tea.Quit

@@ -9,9 +9,10 @@ import (
 )
 
 const shortcutHelp = `Navigation
+1 / 2 / 3  Focus Applications / Files / Preview
 Tab / h / l  Switch panel
 Shift+Tab  Previous panel
-j / k / ↑ / ↓  Move selection
+j / k / ↑ / ↓  Move selection / scroll preview
 PgDn / PgUp  Preview page
 
 Actions
@@ -65,7 +66,6 @@ Alt+Delete / Alt+D / Ctrl+Delete  Delete next word
 Ctrl+U  Delete text before the cursor
 Backspace / Shift+Backspace / Ctrl+H  Delete previous character
 Delete  Delete next character (Ctrl+D also works in search)
-Ctrl+V  Paste text
 
 Catalog form
 Tab / Enter, Shift+Tab  Next/previous field

@@ -11,6 +11,7 @@ The browse header displays `Config Manager (cfgm)` with the build version and th
 | Open cfgm config | `Ctrl+O` creates the per-user catalog if absent and opens it in the configured editor; existing bytes are preserved before handoff. |
 | Show shortcuts | `Ctrl+K` opens/closes a scrollable list of all application shortcuts, preserving the underlying form/dialog. |
 | Focus another panel | `Tab` or `l` moves forward; `Shift+Tab` or `h` moves backward, wrapping between panels. |
+| Focus a panel directly | `1` focuses Applications, `2` Files, and `3` Preview while browsing. Repeated presses preserve focus, selection, and preview scroll position. Digits remain text in search/form inputs and do not change focus behind other screens or dialogs. |
 | Move selection or scroll preview | `j` and `k`, or the arrow keys |
 | Global regex search | `/` opens Pathname mode. Tab switches Pathname/Content. Up/Down updates the selected result and preview; Enter opens it in browsing, Ctrl+E edits it, and Esc returns. |
 | Edit selected configuration file | `e` from browsing |
