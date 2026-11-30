@@ -11,15 +11,6 @@ import (
 	"cfgm/internal/files"
 )
 
-var (
-	browseBackground = lipgloss.Color("#0f1117")
-	panelBackground  = lipgloss.Color("#181b24")
-	browseText       = lipgloss.Color("#c0caf5")
-	browseMuted      = lipgloss.Color("#737c99")
-	browseAccent     = lipgloss.Color("#7aa2f7")
-	browseBorder     = lipgloss.Color("#414868")
-)
-
 func singleLine(text string) string {
 	return strings.ReplaceAll(files.Safe(text), "\n", "\\n")
 }
@@ -227,11 +218,11 @@ func (m *Model) browseHeader(width int) string {
 }
 
 func (m *Model) browseFooter(width int) string {
-	items := []string{"Tab Focus", "/ Search", "e Edit", "r Rescan", "Ctrl+O config", "Ctrl+K Shortcuts", "q Quit"}
+	items := []string{"1/2/3 Focus", "/ Search", "e Edit", "r Rescan", "Ctrl+O config", "Ctrl+K Shortcuts", "q Quit"}
 	if m.Width < 90 {
-		items = []string{"Tab focus · / search · e edit · q quit", "Ctrl+O config · Ctrl+K shortcuts"}
+		items = []string{"1/2/3 focus · / search · e edit · q quit", "Ctrl+O config · Ctrl+K shortcuts"}
 		if width < 36 {
-			items = []string{"Tab focus · / · q quit", "Ctrl+O config · Ctrl+K"}
+			items = []string{"1/2/3 focus · / · q quit", "Ctrl+O config · Ctrl+K"}
 		}
 	}
 	gap := max(1, (width-ansi.StringWidth(strings.Join(items, "")))/max(1, len(items)-1))
