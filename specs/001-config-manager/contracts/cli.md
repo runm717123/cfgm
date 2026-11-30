@@ -30,7 +30,9 @@ In the catalog screen, offer `a` to add, `e` to edit, and `d` to remove. Use a k
 
 ## Shortcut list and catalog editor
 
-The shortcut list supports j/k, arrows, PgUp/PgDn, Home/End, and Enter/Esc; Ctrl+K also closes it. It never confirms an underlying destructive operation. Show Ctrl+O and Ctrl+K in startup/empty-state help. Ctrl+O shares VISUAL/EDITOR/fallback preference and terminal handoff with file editing. Initialization/editor errors are dismissible. Reload the catalog document and snapshot on return, report malformed YAML, and start a new background scan while retaining the current selection where possible. Existing malformed catalogs may be opened for repair.
+The shortcut list is a centered, rounded dialog with key badges, right-aligned descriptions when space permits, accent section headings, dividers, and a persistent close/scroll hint. It supports j/k, arrows, PgUp/PgDn, Home/End, and Enter/Esc; Ctrl+K also closes it. It never confirms an underlying destructive operation. Long descriptions wrap in narrow terminals. Show Ctrl+O and Ctrl+K in startup/empty-state help. Ctrl+O shares VISUAL/EDITOR/fallback preference and terminal handoff with file editing. Initialization/editor errors are dismissible. Reload the catalog document and snapshot on return, report malformed YAML, and start a new background scan while retaining the current selection where possible. Existing malformed catalogs may be opened for repair.
+
+All application screens use the browse palette: dark background and panel surfaces, blue accents, muted secondary text, and colored selections. Catalog lists and add/edit forms use rounded frames with persistent action hints; diagnostics, confirmations, editor errors, save notifications, and loading states use centered dialogs. Long diagnostic messages wrap and scroll through their final line. Resize guidance retains the palette, and help or dialogs never exceed the usable terminal bounds.
 
 ## Background discovery
 

@@ -2,10 +2,10 @@ package tui
 
 import (
 	"fmt"
-	"strings"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"cfgm/internal/catalog"
 )
@@ -30,6 +30,7 @@ func newForm(entry *catalog.Entry) *CatalogForm {
 	}
 	for _, value := range values {
 		input := textinput.New()
+		styleInput(&input)
 		input.SetWidth(60)
 		input.SetValue(value)
 		f.Fields = append(f.Fields, input)
@@ -106,6 +107,7 @@ func (m *Model) formUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+n":
 			input := textinput.New()
+			styleInput(&input)
 			input.SetWidth(60)
 			f.Fields = append(f.Fields, input)
 			f.Fields[f.Focus].Blur()
@@ -134,7 +136,16 @@ func contains(paths []string, path string) bool {
 	return false
 }
 func (f *CatalogForm) view(width, height int) string {
-	lines := []string{}
+	inner := width - 8
+	enabled := f.Original.Enabled == nil || *f.Original.Enabled
+	status := fmt.Sprintf("replace_paths: %t · enabled: %t", f.Original.ReplacePaths, enabled)
+	rows := []string{}
+	hints := []string{}
+	if height >= 16 {
+		rows = append(rows, muted("Ctrl+B built-in/custom"), muted(status), "")
+		hints = []string{"", muted("Tab field · Ctrl+N add path"), muted("Ctrl+R replace · Ctrl+D enable")}
+	}
+	var fields []string
 	for i, input := range f.Fields {
 		label := "ID"
 		if i == 1 {
@@ -143,9 +154,22 @@ func (f *CatalogForm) view(width, height int) string {
 		if i > 1 {
 			label = fmt.Sprintf("Path %d", i-1)
 		}
-		lines = append(lines, label+": "+input.View())
+		input.SetWidth(max(1, inner-len(label)-5))
+		label += ": "
+		if i == f.Focus {
+			label = accent(label)
+		} else {
+			label = muted(label)
+		}
+		fields = append(fields, label+input.View())
 	}
-	enabled := f.Original.Enabled == nil || *f.Original.Enabled
-	status := fmt.Sprintf("replace_paths: %t · enabled: %t", f.Original.ReplacePaths, enabled)
-	return clipLines("Catalog registration\nCtrl+B built-in/custom\n"+status+"\n"+strings.Join(visibleLines(lines, f.Focus, height-8), "\n")+"\nTab field · Ctrl+N add path\nCtrl+R replace · Ctrl+D enable\nCtrl+S save · Esc cancel", width)
+	rows = append(rows, visibleLines(fields, f.Focus, height-8-len(rows)-len(hints))...)
+	rows = append(rows, hints...)
+	title := "Add catalog registration"
+	if f.OldID != "" {
+		title = "Edit catalog registration"
+	}
+	card := framedView(title, rows, "Ctrl+S save · Esc cancel · Ctrl+K help", width-2, height-2)
+	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, card,
+		lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Background(browseBackground)))
 }

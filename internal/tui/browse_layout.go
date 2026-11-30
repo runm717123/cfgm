@@ -11,15 +11,6 @@ import (
 	"cfgm/internal/files"
 )
 
-var (
-	browseBackground = lipgloss.Color("#0f1117")
-	panelBackground  = lipgloss.Color("#181b24")
-	browseText       = lipgloss.Color("#c0caf5")
-	browseMuted      = lipgloss.Color("#737c99")
-	browseAccent     = lipgloss.Color("#7aa2f7")
-	browseBorder     = lipgloss.Color("#414868")
-)
-
 func singleLine(text string) string {
 	return strings.ReplaceAll(files.Safe(text), "\n", "\\n")
 }

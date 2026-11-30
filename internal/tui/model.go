@@ -7,7 +7,6 @@ import (
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"cfgm/internal/catalog"
 	"cfgm/internal/discovery"
@@ -60,11 +59,7 @@ func New(apps []discovery.Application, c *catalog.Document, diagnostics []string
 	input := textinput.New()
 	input.Prompt = "/ "
 	input.SetWidth(60)
-	styles := input.Styles()
-	styles.Focused.Text = lipgloss.NewStyle().Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#1a1b26"))
-	styles.Focused.Prompt = styles.Focused.Text.Foreground(lipgloss.Color("#7aa2f7"))
-	styles.Blurred = styles.Focused
-	input.SetStyles(styles)
+	styleInput(&input)
 	home, _ := os.UserHomeDir()
 	return &Model{Apps: apps, Catalog: c, Diagnostics: diagnostics, Width: 100, Height: 30, Search: input, Getenv: os.Getenv, Home: home}
 }
@@ -157,7 +152,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.Dialog != "" {
 			if key == "j" || key == "down" {
-				m.DialogScroll = min(m.DialogScroll+1, max(0, len(strings.Split(m.Dialog, "\n"))-1))
+				m.DialogScroll = min(m.DialogScroll+1, max(0, len(m.dialogLines())-m.modalPageHeight()))
 				return m, nil
 			}
 			if key == "k" || key == "up" {

@@ -296,3 +296,25 @@ Nested foreground styles emitted ANSI resets that cleared surrounding background
 `TestBrowseFileRowsKeepPanelBackground` decodes the rendered ANSI frame into terminal cells and checks every file-panel body cell with application/file focus. Before the fix it failed on a path row with a default background; after the fix it passes. `GOCACHE=/tmp/cfgm-go-cache go test -count=1 ./...`, `go vet ./...`, and `git diff --check` pass. The workspace `./cfgm` binary was rebuilt successfully.
 
 The highlighted preview exposed a second reset spelling: Chroma emits `ESC[0m`, while Lip Gloss emits `ESC[m`. Rendering now normalizes both before restoring surrounding colors. `TestHighlightedPreviewKeepsPanelBackground` loads real Git, JSON, TOML, Fish, and Lua files through the preview command and checks all rendered preview-body backgrounds, including a wrapped Git value. All five fixtures failed before this correction and pass afterward. The full uncached suite, `go vet ./...`, formatting, and diff checks pass; `./cfgm` was rebuilt again.
+
+## Shared screen theme and shortcuts dialog — 2026-12-01
+
+Ctrl+K now opens a centered, rounded shortcuts dialog matching the supplied reference: grouped navigation/actions/general shortcuts, shaded key badges, right-aligned descriptions, section dividers, and a persistent close/scroll hint. The complete search/catalog/input shortcut reference remains available by scrolling. Help preserves the underlying search, draft, or pending confirmation.
+
+The existing browse palette now has a shared owner and also styles search, empty/populated catalog lists, add/edit forms and their inputs, diagnostics, confirmations, editor/save messages, opening/saving states, and resize guidance. Search borders and gaps have explicit backgrounds. Dialog text wraps to the card width, and scrolling can reach the final wrapped line. Tiny-terminal guidance is rendered before building screens that need a usable width.
+
+Automated checks cover screen dimensions and painted terminal-cell backgrounds at 28×10, 35×12, 60×24, 100×30, and 140×40; help grouping/centering; long diagnostic scrolling; newly added focused paths; and tiny terminals with help open. Existing keyboard/state-preservation and real Unix terminal scenarios pass. Rendered model frames for shortcuts, the catalog, and an edit form were visually inspected at 100×30; review captures are under `/tmp/cfgm-theme-review/` and are model renders, not native screenshots.
+
+Validation with Go 1.27.4 on Linux AMD64 and `GOCACHE=/tmp/cfgm-go-cache`: `go test -count=1 ./...`, `go vet ./...`, formatting, and `git diff --check` passed. The workspace `./cfgm` binary was rebuilt and reports `cfgm dev`.
+
+Manual checks for the updated screens:
+
+- Shortcuts: Ctrl+K from browsing, search, a form, and a confirmation; scroll with j/k, PgUp/PgDn, Home/End; close with Esc or Ctrl+K and check the underlying state.
+- Search: /, then Tab for Pathname/Content; check results, preview, empty matches, and an invalid regex such as `[`. Esc returns.
+- Catalog list: c; check both an empty catalog and saved registrations, including the selected row.
+- Add/edit registration: c then a/e; move through fields and add paths with Ctrl+N. Check focus, horizontal input scrolling, option toggles, save, and cancel.
+- Confirmations: d on a saved registration, or remove a saved path and press Ctrl+S. Check y/Enter/Esc behavior using disposable registrations.
+- Scan diagnostics: ?; check empty diagnostics and a long message, including scrolling to its end.
+- Error/success dialogs: invalid registration save, successful registration save, or an unavailable editor. Check text and dismissal.
+- Loading dialogs: open settings with Ctrl+O or save a registration; these may be brief.
+- Resize guidance: shrink below 28×10 and restore; also check narrow layouts while help or a form is open.

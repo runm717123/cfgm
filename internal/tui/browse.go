@@ -6,24 +6,20 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-
-	"cfgm/internal/files"
 )
 
 func (m *Model) View() tea.View {
-	content := m.browseView()
+	var content string
 	if m.Width < 28 || m.Height < 10 {
-		content = "Resize terminal to at least 28 × 10\nq quit · ctrl+c quit"
+		style := lipgloss.NewStyle().Foreground(browseAccent).Background(browseBackground).
+			Width(max(1, m.Width)).Height(max(1, m.Height)).MaxHeight(max(1, m.Height))
+		content = style.Render(clipLines("Resize terminal to at least 28 × 10\nq quit · ctrl+c quit", m.Width))
+	} else {
+		content = m.browseView()
 	}
 	v := tea.NewView(content)
 	v.AltScreen = true
 	return v
-}
-func selectedLine(text string, selected bool) string {
-	if !selected {
-		return "  " + text
-	}
-	return lipgloss.NewStyle().Foreground(lipgloss.Color("#c0caf5")).Background(lipgloss.Color("#33467c")).Render("> " + text)
 }
 func visibleLines(lines []string, selected, height int) []string {
 	height = max(1, height)
@@ -42,18 +38,23 @@ func (m *Model) browseView() string {
 		return m.helpView()
 	}
 	if m.OpeningCatalog {
-		return "Opening your config…"
+		return m.modalView("Config Manager", []string{accent("Opening your config…"), muted("Returning from the editor reloads discovery.")}, "Ctrl+C quit")
 	}
 	if m.Dialog != "" {
 		help := "j/k scroll · Enter/Esc dismiss · Ctrl+C quit"
 		if m.confirm != nil {
 			help = "y confirm · Esc cancel · Ctrl+C quit"
 		}
-		body := strings.Split(files.Safe(m.Dialog), "\n")
-		return clipLines("Config Manager\n\n"+strings.Join(visibleLines(body, m.DialogScroll, m.Height-5), "\n")+"\n\n"+help, m.Width)
+		title := "Config Manager"
+		if m.confirm != nil {
+			title = "Confirm catalog change"
+		}
+		body := m.dialogLines()
+		start := min(m.DialogScroll, max(0, len(body)-m.modalPageHeight()))
+		return m.modalView(title, body[start:min(len(body), start+m.modalPageHeight())], help)
 	}
 	if m.Saving {
-		return "Saving catalog…"
+		return m.modalView("Catalog", []string{accent("Saving catalog…"), muted("Discovery refreshes after saving.")}, "Ctrl+C quit")
 	}
 	if m.CatalogOpen {
 		return m.catalogView()
