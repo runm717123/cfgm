@@ -52,23 +52,6 @@ func TestTemplateRegistrationAndInvalidOverride(t *testing.T) {
 	}
 }
 
-func TestOverrideSettingsSurviveSave(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "config.yml")
-	raw := "applications:\n  - id: git\n    replace_paths: true\n    enabled: false\n    paths: ['~/work.conf']\n"
-	os.WriteFile(p, []byte(raw), 0600)
-	d := Load(p)
-	entry := d.Entries[0]
-	entry.Paths = []string{"~/edited.conf"}
-	saved, err := d.Save("git", &entry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := saved.Entries[0]
-	if !got.ReplacePaths || got.Enabled == nil || *got.Enabled {
-		t.Fatal(got)
-	}
-}
-
 func TestEmbeddedConfigIsValidAndUsesPlatformPaths(t *testing.T) {
 	raw := []byte(defaults.DefaultConfig)
 	d := parse("config.yml", raw)

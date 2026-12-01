@@ -1,4 +1,4 @@
-// Package catalog owns application identities and lossless YAML record edits.
+// Package catalog loads application identities and discovery settings.
 package catalog
 
 import (
@@ -17,11 +17,9 @@ import (
 
 type Document struct {
 	Path        string
-	Node        yaml.Node
 	Entries     []Entry
 	Diagnostics []string
 	Err         error
-	Raw         []byte
 	Missing     bool
 	Discovery   *DiscoverySettings
 }
@@ -37,9 +35,10 @@ func Load(path string) *Document {
 	return parse(path, raw)
 }
 func parse(path string, raw []byte) *Document {
-	d := &Document{Path: path, Raw: raw}
+	d := &Document{Path: path}
+	var node yaml.Node
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	err := dec.Decode(&d.Node)
+	err := dec.Decode(&node)
 	if err == io.EOF {
 		return d
 	}
@@ -52,12 +51,11 @@ func parse(path string, raw []byte) *Document {
 		d.Err = fmt.Errorf("catalog must contain exactly one YAML document")
 		return d
 	}
-	if len(d.Node.Content) == 0 {
+	if len(node.Content) == 0 {
 		return d
 	}
-	root := d.Node.Content[0]
+	root := node.Content[0]
 	if root.Tag == "!!null" && root.Value == "" {
-		d.Node = yaml.Node{}
 		return d
 	}
 	if root.Kind != yaml.MappingNode {

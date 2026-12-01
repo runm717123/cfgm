@@ -105,9 +105,8 @@ func (m *Model) applyScan(msg scanMsg) tea.Cmd {
 		}
 	}
 	m.Diagnostics = append([]string(nil), msg.Update.Diagnostics...)
-	if msg.Update.Catalog != nil && m.Form == nil && !m.Saving {
+	if msg.Update.Catalog != nil {
 		m.Catalog = msg.Update.Catalog
-		m.CatalogIndex = min(m.CatalogIndex, max(0, len(m.Catalog.Entries)-1))
 	}
 	var commands []tea.Cmd
 	next := m.Selected()

@@ -22,13 +22,9 @@ type Model struct {
 	Version                    string
 	Dialog                     string
 	DialogScroll               int
-	CatalogOpen, Saving        bool
-	OpeningCatalog             bool
+	OpeningConfig              bool
 	HelpOpen                   bool
 	HelpScroll                 int
-	CatalogIndex               int
-	Form                       *CatalogForm
-	confirm                    func() tea.Cmd
 	Search                     textinput.Model
 	Searching                  bool
 	SearchMode                 SearchMode
@@ -81,22 +77,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.applySearch(msg)
 	case scanMsg:
 		return m, m.applyScan(msg)
-	case catalogReadyMsg:
-		return m, m.catalogReady(msg)
-	case CatalogEditorDoneMsg:
-		m.catalogEditorDone(msg)
+	case configReadyMsg:
+		return m, m.configReady(msg)
+	case ConfigEditorDoneMsg:
+		m.configEditorDone(msg)
 		return m, m.startScan()
-	case savedMsg:
-		m.Saving = false
-		if msg.Err != nil {
-			m.Dialog = msg.Err.Error()
-		} else {
-			m.Catalog = msg.Document
-			m.Form = nil
-			m.CatalogIndex = min(m.CatalogIndex, max(0, len(m.Catalog.Entries)-1))
-			m.Dialog = "Catalog saved. Refreshing discovery."
-			return m, m.startScan()
-		}
 	case EditorDoneMsg:
 		return m, m.editorDone(msg)
 	case watchMsg:
@@ -134,18 +119,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.HelpOpen {
 			return m.helpUpdate(key)
 		}
-		if m.Saving || m.OpeningCatalog {
+		if m.OpeningConfig {
 			return m, nil
 		}
 		if key == "ctrl+o" {
-			if m.Form != nil {
-				m.Dialog = "Save or cancel the catalog draft before opening the config file."
-				m.DialogScroll = 0
-				return m, nil
-			}
-			if m.confirm != nil {
-				return m, nil
-			}
 			m.Dialog = ""
 			m.DialogScroll = 0
 			return m, m.openConfig()
@@ -159,25 +136,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.DialogScroll = max(0, m.DialogScroll-1)
 				return m, nil
 			}
-			if m.confirm != nil && key == "y" {
-				action := m.confirm
-				m.confirm = nil
-				m.Dialog = ""
-				m.DialogScroll = 0
-				return m, action()
-			}
 			if key == "esc" || key == "q" || key == "enter" {
 				m.Dialog = ""
 				m.DialogScroll = 0
-				m.confirm = nil
 			}
 			return m, nil
-		}
-		if m.Form != nil {
-			return m.formUpdate(msg)
-		}
-		if m.CatalogOpen {
-			return m.catalogUpdate(key)
 		}
 		if m.Searching {
 			return m.searchUpdate(msg)
@@ -201,8 +164,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if len(m.Diagnostics) == 0 {
 				m.Dialog = "No diagnostics."
 			}
-		case "c":
-			m.CatalogOpen = true
 		case "/":
 			m.Searching = true
 			m.SearchMode = PathnameSearch
@@ -245,9 +206,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.selectionChanged()
 		}
 	default:
-		if m.Form != nil {
-			return m.formUpdate(msg)
-		}
 		if m.Searching {
 			return m.searchUpdate(msg)
 		}
