@@ -80,7 +80,7 @@ func browsePanel(title string, rows []string, width, height int, focused bool) s
 
 func (m *Model) browseApps(width, height int) []string {
 	if len(m.Apps) == 0 {
-		return []string{"No configuration files", "found yet.", "", "Ctrl+O config", "c manage catalog"}
+		return []string{"No configuration files", "found yet.", "", "Ctrl+O config"}
 	}
 	var rows []string
 	for i, app := range m.Apps {

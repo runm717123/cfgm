@@ -37,27 +37,13 @@ func (m *Model) browseView() string {
 	if m.HelpOpen {
 		return m.helpView()
 	}
-	if m.OpeningCatalog {
+	if m.OpeningConfig {
 		return m.modalView("Config Manager", []string{accent("Opening your config…"), muted("Returning from the editor reloads discovery.")}, "Ctrl+C quit")
 	}
 	if m.Dialog != "" {
-		help := "Enter/Esc/q dismiss · j/k scroll · Ctrl+C quit"
-		if m.confirm != nil {
-			help = "y confirm · Esc/q cancel · Ctrl+C quit"
-		}
-		title := "Config Manager"
-		if m.confirm != nil {
-			title = "Confirm catalog change"
-		}
 		body := m.dialogLines()
 		start := min(m.DialogScroll, max(0, len(body)-m.modalPageHeight()))
-		return m.modalView(title, body[start:min(len(body), start+m.modalPageHeight())], help)
-	}
-	if m.Saving {
-		return m.modalView("Catalog", []string{accent("Saving catalog…"), muted("Discovery refreshes after saving.")}, "Ctrl+C quit")
-	}
-	if m.CatalogOpen {
-		return m.catalogView()
+		return m.modalView("Config Manager", body[start:min(len(body), start+m.modalPageHeight())], "Enter/Esc/q dismiss · j/k scroll · Ctrl+C quit")
 	}
 	if m.Searching {
 		return m.searchView()

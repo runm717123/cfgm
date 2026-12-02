@@ -69,7 +69,7 @@ func TestEmptyStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(m.View().Content, "catalog") {
+	if !strings.Contains(m.View().Content, "Ctrl+O config") {
 		t.Fatal(m.View())
 	}
 }

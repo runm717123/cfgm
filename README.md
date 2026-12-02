@@ -15,7 +15,7 @@ Config Manager (`cfgm`) brings scattered configuration files into a keyboard-dri
 - **Your editor.** Open the selected file using `VISUAL` or `EDITOR` and see the updated preview when you return.
 - **Personal discovery rules.** Add directories and file paths, rename application groups, or hide applications.
 
-Browsing and searching read your files. Changes to application configurations happen through the editor you open. Removing a registration removes it from cfgm's catalog without deleting the application's files.
+Browsing and searching read your files. Changes to application configurations happen through the editor you open.
 
 ## Platform availability
 
@@ -115,14 +115,13 @@ cfgm checks `VISUAL` first, then `EDITOR`, and falls back to `vi`. Set either va
 | Edit the selected file | `e` while browsing; `Ctrl+E` while searching |
 | Next / previous preview page | `PgDn` / `PgUp` |
 | Open your cfgm settings | `Ctrl+O` |
-| Manage application registrations | `c` |
 | Reload settings and rescan | `r` |
 | Read diagnostics | `?` |
 | Show all shortcuts | `Ctrl+K` |
 | Cancel or return | `Esc` |
 | Quit | `q` while browsing; `Ctrl+C` from any screen |
 
-Narrow terminals show one focused panel at a time. Help can be opened while searching or editing a registration, preserving your current input.
+Narrow terminals show one focused panel at a time. Help can be opened while searching, preserving your current input.
 
 ## Discovery and configuration
 
@@ -153,7 +152,7 @@ applications:
     enabled: false
 ```
 
-Returning from the settings editor reloads discovery. Press `r` after editing the settings separately. Press `c` to add, edit, or remove registrations through the interface.
+Returning from the settings editor reloads discovery. Press `r` after editing the settings separately.
 
 See the [discovery guide](docs/automatic-discovery.md) for matching rules, application IDs, exclusions, scan limits, and advanced settings.
 
@@ -169,7 +168,7 @@ Previews refresh after editor saves and external changes to the selected file. U
 
 - **`cfgm: command not found`:** Check that `$HOME/.local/bin/cfgm` exists and `~/.local/bin` is on your `PATH`. Open a new terminal after updating your shell configuration.
 - **The editor does not open:** Set `VISUAL` or `EDITOR` to an installed executable and check its availability with `command -v`, for example `command -v nvim`.
-- **A configuration is missing:** Press `?` for diagnostics and `r` to rescan. Add its directory or register its exact path through `Ctrl+O` or `c`.
+- **A configuration is missing:** Press `?` for diagnostics and `r` to rescan. Add its directory or register its exact path through `Ctrl+O`.
 - **The scan is incomplete:** Review the affected paths under `?`. Scans have depth and entry limits; see the [discovery guide](docs/automatic-discovery.md#scan-limits-and-incomplete-results).
 - **The binary will not run:** Confirm you are using Linux, `uname -m` reports `x86_64`, and you downloaded the AMD64 archive. Linux ARM64, macOS, and Windows are not ready yet.
 

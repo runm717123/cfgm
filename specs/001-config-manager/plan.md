@@ -78,7 +78,7 @@ internal/
 ├── catalog/            # built-ins, user definitions, load and save
 ├── discovery/          # candidate expansion, access checks, diagnostics
 ├── files/              # preview, editor invocation and file change detection
-└── tui/                # focus, layout, search and catalog forms
+└── tui/                # focus, layout, search and editor handoff
 ```
 
 **Structure decision** — Put behavior tests with each owning package. Use `cmd/cfgm` for startup and integration coverage that uses the same run path as the binary. Keep terminal acquisition and operating system interactions at their package boundaries so file and catalog rules can be exercised with local fixtures.
@@ -101,7 +101,7 @@ internal/
 | Discovery and navigation | Bootstrap the Go module, platform facade and named OS folders, build-selected adapters, and core terminal entry point. Load built-in and valid persisted catalog entries, expand the [discovery matrix](contracts/discovery.md), and show the application and file panels. Verify native root/candidate rules in their owning folders, default/override roots, permission failures, link cases, empty state, keyboard focus, and resize. Covers FR-001–006 and FR-012 for discovery and browsing. |
 | Search and preview | Match full paths or whole-file contents using regex and retain file/line identity through search and layout changes. Load the selected preview on demand and highlight the selected content line. Verify regex controls/errors, full-file reads, mode switching and reset, supported formats and fallback, and read-only behavior. Covers FR-005–008 and FR-011. |
 | External editor and refresh | Resolve fallback editors in the platform folders, pass the selected path as one argument, restore terminal focus when the editor returns, and watch the selected file through saves and replacements. Exercise launch failure, paths with spaces, update/replacement/removal, and unchanged bytes when nothing is saved. Covers FR-009–012. |
-| Catalog updates and release checks | Add keyboard forms for catalog registration edits and confirm removal. Persist through the same YAML file used for external edits. Verify both editing routes with relaunch, invalid entries, cancellation, and save failures. Document build, test, run, editor setup, and catalog editing in the root README. Run the [acceptance targets](quickstart.md#record-the-acceptance-targets) and record results. Covers FR-003 and FR-011–013. |
+| Catalog updates and release checks | Open the user configuration through Ctrl+O for direct YAML editing. Verify relaunch, reload on editor return, invalid entries, and editor failures. Document build, test, run, editor setup, and catalog editing in the root README. Run the [acceptance targets](quickstart.md#record-the-acceptance-targets) and record results. Covers FR-003 and FR-011–013. |
 
 ## Phase outputs
 
@@ -110,7 +110,7 @@ internal/
 
 ## Approved discovery configuration and shortcut follow-up
 
-Move the source of built-in identities/candidates from Go maps to root `config.yml`, embedded with `defaults.go`. Both shipped and user records use id/name/paths, optional platform_paths, replace_paths (false by default), and enabled (true by default). Use ordinary paths and standard directory-variable names; no git_home or nvim_config placeholders. The initial exact-path matrix was subsequently extended by automatic directory scanning (see below); Windows variable fallbacks remain declared in YAML. Add Ctrl+O to initialize/open the per-user catalog in the configured editor and Ctrl+K for an independent shortcut overlay. Preserve unsaved forms and confirmation dialogs across help. The catalog form retains advanced platform lists and exposes boolean toggles.
+Move the source of built-in identities/candidates from Go maps to root `config.yml`, embedded with `defaults.go`. Both shipped and user records use id/name/paths, optional platform_paths, replace_paths (false by default), and enabled (true by default). Use ordinary paths and standard directory-variable names; no git_home or nvim_config placeholders. The initial exact-path matrix was subsequently extended by automatic directory scanning (see below); Windows variable fallbacks remain declared in YAML. Add Ctrl+O to initialize/open the per-user catalog in the configured editor and Ctrl+K for an independent shortcut overlay. Preserve search input and dialogs across help. Application rules and advanced options are edited directly in YAML through Ctrl+O.
 
 ## Executed automatic discovery extension
 

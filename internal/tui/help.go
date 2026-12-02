@@ -19,8 +19,7 @@ Actions
 /  Search
 e  Edit configuration
 r  Rescan configurations
-c  Open catalog
-Ctrl+O  Open app configuration
+Ctrl+O  Open cfgm configuration
 
 General
 ?  Scan details
@@ -37,15 +36,7 @@ Ctrl+E  Edit the selected search result
 Esc  Return to browsing
 Regex examples: \bword\b whole word, (?i)word ignore case
 
-Catalog
-a  Add a registration
-e  Edit the selected registration
-d  Remove the selected registration after confirmation
-j / Down, k / Up  Select a registration
-Esc / q  Return to browsing
-
 Dialogs
-y  Confirm the displayed removal
 Enter / Esc / q  Dismiss or cancel
 j / Down, k / Up  Scroll a long message
 
@@ -58,27 +49,14 @@ Enter / Esc / q  Close shortcuts
 Text input
 Ctrl+A / Home, End  Start/end of input
 Left / Right, Ctrl+F  Move the cursor
-Ctrl+B  Move left in search (select built-in in forms)
+Ctrl+B  Move left
 Alt+Left / Ctrl+Left / Alt+B  Previous word
 Alt+Right / Ctrl+Right / Alt+F  Next word
 Alt+Backspace / Ctrl+W / Ctrl+Backspace  Delete previous word
 Alt+Delete / Alt+D / Ctrl+Delete  Delete next word
 Ctrl+U  Delete text before the cursor
 Backspace / Shift+Backspace / Ctrl+H  Delete previous character
-Delete  Delete next character (Ctrl+D also works in search)
-
-Catalog form
-Tab / Enter, Shift+Tab  Next/previous field
-Ctrl+B  Select a built-in application or custom ID
-Ctrl+N  Add a path field
-Ctrl+R  Toggle replace_paths (false extends defaults)
-Ctrl+D  Toggle enabled (false disables discovery)
-Esc  Cancel the draft
-Printable characters  Type text, including h/l/j/k/q
-Ctrl+A / Home, Ctrl+E / End  Move to start/end of input
-Left / Right  Move the input cursor
-Backspace / Delete  Delete input text
-Ctrl+S  Save the registration`
+Delete / Ctrl+D  Delete next character`
 
 func (m *Model) helpLines() []string {
 	width := max(1, m.modalWidth()-6)

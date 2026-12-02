@@ -8,7 +8,7 @@
 | macOS | `~/Library/Application Support/cfgm/config.yml` |
 | Windows | `%APPDATA%\cfgm\config.yml` |
 
-The catalog screen and empty-state guidance show the resolved path. A missing file represents an empty catalog. The app creates it on an explicit catalog save or Ctrl+O. Ctrl+O creates a commented empty starter catalog only if absent, then opens the original path with the configured editor. Existing bytes are preserved before editor handoff, including malformed documents being repaired.
+The empty-state guidance offers Ctrl+O to open the configuration. A missing file represents an empty catalog. The app creates it on Ctrl+O. Ctrl+O creates a commented empty starter catalog only if absent, then opens the original path with the configured editor. Existing bytes are preserved before editor handoff, including malformed documents being repaired.
 
 ## YAML format
 
@@ -35,17 +35,16 @@ applications:
 
 ## Editing the shared file
 
-- The catalog screen offers keyboard actions to add, edit, and remove custom applications or registered paths. Removing the final registered path removes a path-only entry; entries with directory ownership remain available. Built-in paths and managed files are preserved. Confirm removal of a saved catalog entry or path and identify the target in the confirmation.
-- The app persists edits only on explicit save or confirmed removal. After saving, it shows the saved entry state. Saving or returning from Ctrl+O starts a fresh scan. Press `r` to reload changes made separately.
-- A malformed entry is excluded from discovery while valid entries still load. Saving an unrelated entry preserves the malformed record. For document-level syntax or shape errors, show the problem, retain the built-in catalog, and keep the existing file intact until the document is repaired.
-- If the catalog bytes changed since they were loaded, reject the save and ask the user to reload with `r` or Ctrl+O before editing again. A save failure keeps the previous catalog view and reports the path and reason. Catalog serialization may normalize YAML formatting.
+- Ctrl+O opens the personal configuration in the configured editor. Add, edit, or remove application entries directly in YAML. Returning from the editor starts a fresh scan. Press `r` to reload changes made separately.
+- Removing a user registration does not delete the application's files. Removing an override restores the shipped definition on the next scan.
+- A malformed entry is excluded from discovery while valid entries still load. For document-level syntax or shape errors, show the problem and retain the built-in catalog. Ctrl+O opens the existing file for repair.
 
 ## Built-in definitions
 
-The repository root `config.yml` is the source of shipped identities, paths, and platform-specific candidate lists, using the same entry format. `defaults.go` embeds it into the executable. No working-directory config is read implicitly. User records are merged by application ID; removal of a user override restores the shipped definition on the next scan. In-app edits retain `replace_paths`, `enabled`, and `platform_paths`; Ctrl+R and Ctrl+D toggle the two booleans in the form. Ctrl+O opens the per-user catalog, not the repository source file. On editor return, reload its document/snapshot and start a new background scan.
+The repository root `config.yml` is the source of shipped identities, paths, and platform-specific candidate lists, using the same entry format. `defaults.go` embeds it into the executable. No working-directory config is read implicitly. User records are merged by application ID; removal of a user override restores the shipped definition on the next scan. Ctrl+O opens the per-user catalog, not the repository source file. On editor return, reload its document and start a new background scan.
 
 ## Automatic discovery settings
 
-A personal document may contain discovery, applications, or both. Directory lists, native platform lists, filters, exclusions, and link following are documented in [docs/automatic-discovery.md](../../../docs/automatic-discovery.md). Settings are validated independently so a malformed discovery section can fall back to base rules while valid application entries remain usable. Saving an application preserves the discovery section.
+A personal document may contain discovery, applications, or both. Directory lists, native platform lists, filters, exclusions, and link following are documented in [docs/automatic-discovery.md](../../../docs/automatic-discovery.md). Settings are validated independently so a malformed discovery section can fall back to base rules while valid application entries remain usable.
 
 Application entries additionally accept directories/platform_directories to declare ownership and scan roots. Built-in/user names are no longer discarded. replace_paths requires an explicit file list for an active application. Its allowlist and enabled:false apply across exact and scanned sources. A discovered nvim directory uses the ID nvim; explicit neovim IDs are not silently converted. Hidden files are always scanned, and traversal is fixed at three levels with no configuration option. New bundled entries or options require user confirmation.

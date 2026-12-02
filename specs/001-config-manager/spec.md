@@ -12,7 +12,7 @@
 
 ### Session 2026-11-26
 
-- Q: How should users register a custom application or configuration file path in the MVP? → A: Users can add, edit, and remove entries in the same persistent catalog file inside or outside Config Manager. Saved changes take effect on rescan (automatically after in-app saves/Ctrl+O return, or with r). `~/cfgm/config.yml` is an example catalog path.
+- Q: How should users register a custom application or configuration file path in the MVP? → A: Users can add, edit, and remove entries in the same persistent catalog file in their editor through Ctrl+O or separately. Saved changes take effect on rescan (automatically after Ctrl+O return, or with r). `~/cfgm/config.yml` is an example catalog path.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -74,14 +74,14 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 
 **Why this priority**: Custom entries cover nonstandard installations and applications outside the built-in catalog.
 
-**Independent Test**: Add a custom application with two paths by editing the user catalog externally. Relaunch, then use Config Manager to add a custom path to a built-in application. Relaunch again and verify that all three readable files are listed under the intended applications.
+**Independent Test**: Add a custom application with two paths by editing the user catalog externally. Relaunch, then use Ctrl+O to add a custom path to a built-in application in the editor. Relaunch again and verify that all three readable files are listed under the intended applications.
 
 **Acceptance Scenarios**
 
 1. **Given** the user saves a custom application definition with two readable files by editing the user catalog outside Config Manager, **when** the user relaunches Config Manager, **then** both files are discoverable under that custom application.
-2. **Given** a built-in application and an additional readable file outside the standard locations, **when** the user adds the path under that application from inside Config Manager and relaunches, **then** the standard and custom files are both available and the added path is saved in the same user catalog file.
+2. **Given** a built-in application and an additional readable file outside the standard locations, **when** the user adds the path under that application in the editor opened with Ctrl+O and returns, **then** the standard and custom files are both available and the added path is saved in the same user catalog file.
 3. **Given** a malformed custom definition alongside valid entries, **when** the tool reads the catalog, **then** it identifies the invalid definition and continues to show valid results.
-4. **Given** saved custom registrations, **when** the user changes a registered path and removes a custom application from inside Config Manager, **then** after relaunch the new path is listed, the removed application is absent, and the underlying configuration files remain unchanged.
+4. **Given** saved custom registrations, **when** the user changes a registered path and removes a custom application in the configuration editor, **then** after relaunch the new path is listed, the removed application is absent, and the underlying configuration files remain unchanged.
 
 ### Edge Cases
 
@@ -89,7 +89,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 - Discovery scans configured configuration directories recursively up to three directory levels, within the entry budget. Home scanning always includes hidden files and hidden directories; standalone unnamed files need no recursion. Depth and hidden-file scanning are not configurable. Matching files inside scan roots can appear without an application registry entry; files outside all roots/registrations are ignored.
 - An absolute path containing spaces is passed to the editor as one file path.
 - A terminal too small to show useful content displays resize guidance while keeping an exit shortcut available.
-- A user can dismiss error and confirmation dialogs by keyboard. Cancelling a confirmation leaves the selected file unchanged.
+- A user can dismiss error dialogs by keyboard.
 
 ## Requirements *(mandatory)*
 
@@ -97,7 +97,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 
 - **FR-001**: Config Manager MUST discover existing configurations for Codex, OpenCode, Git, Fish, and Neovim. On Unix-like systems, supported default examples include `~/.codex/config.toml`, `~/.config/opencode/opencode.json`, `~/.gitconfig`, `~/.config/fish/config.fish`, and `~/.config/nvim/init.lua`.
 - **FR-002**: Discovery MUST check known locations under the user's home directory, honor XDG configuration location conventions where applicable, and check applicable platform-specific locations, including Windows AppData. It MUST scan configured standard configuration directories and hidden home application directories to find configurations for unknown applications, then combine them with known/custom paths. Scans MUST run asynchronously with configurable filters, exclusions, depth/entry budgets, and explicit incomplete reporting.
-- **FR-003**: A single persistent user catalog file MUST accept declarative definitions for custom applications and explicit paths for existing applications. Each application MUST support multiple file paths. Users MUST be able to add, edit, and remove catalog entries from inside Config Manager or with an external editor. Removing a catalog entry MUST leave the underlying configuration files unchanged. Saved changes from either route MUST be reflected after rescan; Ctrl+O return and in-app saves trigger a new scan, while r reloads separately saved changes. Invalid entries MUST be reported without blocking valid entries.
+- **FR-003**: A single persistent user catalog file MUST accept declarative definitions for custom applications and explicit paths for existing applications. Each application MUST support multiple file paths. Users MUST be able to add, edit, and remove catalog entries in the editor opened with Ctrl+O or with a separate external editor. Removing a catalog entry MUST leave the underlying configuration files unchanged. Saved changes from either route MUST be reflected after rescan; Ctrl+O return triggers a new scan, while r reloads separately saved changes. Invalid entries MUST be reported without blocking valid entries.
 - **FR-004**: Missing candidates MUST be skipped. Inaccessible candidates MUST be reported without interrupting the rest of discovery. Symbolic links MUST be usable only when their target resolves to an accessible regular file. Broken or cyclic links MUST be skipped without a hang.
 - **FR-005**: The terminal interface MUST provide focusable application, file, and preview panels, clearly highlight selection and focus, and use a consistent dark style with readable text. It MUST adapt to terminal resizing and preserve the active selection while it remains available.
 - **FR-006**: Users MUST be able to switch panel focus, navigate, search, preview, request editing, dismiss dialogs, and exit using the keyboard. The interface MUST provide Vim-style navigation and display shortcuts for available actions.
@@ -107,7 +107,7 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 - **FR-010**: Config Manager MUST detect updates, replacements, and removal of the selected file while open and reflect the current contents or availability in the preview without a restart.
 - **FR-011**: Discovery, browsing, preview, and external-change detection MUST leave configuration files unchanged. Config Manager MUST pass the original file to the editor without rewriting its formatting or comments. Any destructive operation offered inside Config Manager MUST require an explicit confirmation in a modal that identifies the operation and target. Cancel MUST leave the file unchanged.
 - **FR-012**: The MVP MUST support Linux, macOS, and Windows under a standard user account. Missing files, permission problems, invalid catalog entries, and editor failures MUST leave the user able to continue or exit normally.
-- **FR-013**: Project documentation MUST explain how to build, test, and run Config Manager, configure an editor, locate the user catalog file, and add, edit, or remove custom applications and paths both inside Config Manager and by editing the catalog file externally.
+- **FR-013**: Project documentation MUST explain how to build, test, and run Config Manager, configure an editor, locate the user catalog file, and add, edit, or remove custom applications and paths using Ctrl+O or a separate external editor.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -138,8 +138,8 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 - Shipped discovery definitions live in repository-root `config.yml` and are embedded into the executable, replacing Go candidate/name maps.
 - User entries append by default (`replace_paths: false` or omitted); `replace_paths: true` replaces built-in paths. `enabled: false` suppresses discovery without changing managed files. Optional platform_paths keeps native candidate differences visible in the YAML.
 - Paths use ordinary absolute/home-relative paths or standard directory variables. No git_home or nvim_config placeholders are exposed. A discovered nvim directory has the ID nvim; a display name is optional.
-- Ctrl+O creates a commented per-user catalog if missing and opens the original file with the configured editor. Existing bytes remain intact before handoff. Reload its editable snapshot and rescan on return.
-- Ctrl+K displays a scrollable list of available shortcuts without losing a draft, search query, selection, or pending confirmation.
+- Ctrl+O creates a commented per-user catalog if missing and opens the original file with the configured editor. Existing bytes remain intact before handoff. Reload its configuration and rescan on return.
+- Ctrl+K displays a scrollable list of available shortcuts without losing a search query, selection, or dialog.
 
 ## Approved hybrid discovery and naming
 
@@ -162,3 +162,8 @@ As a terminal user, I want Config Manager to recognize a tool or file stored out
 - Follow the supplied reference images: Global Search header, shared query field and Pathname/Content selector, counts, Results and Preview panes, pathname rows or content matches grouped by file with line numbers. The selected result updates the preview. Highlight the whole selected row/line, without highlighting matching substrings.
 - Up/Down selects a result, Enter opens it in browsing, Ctrl+E edits the result, and Esc returns to browsing. Content search covers the complete discovered file, not just a preview page.
 - Preserve read-only search, responsive input and existing native code separation. Additional features or logic require user confirmation before implementation.
+
+## Approved simplification — configuration editing
+
+- Remove the catalog management screen, add/edit forms, removal confirmations, and their shortcuts and save infrastructure.
+- Users edit discovery rules directly in the file opened with Ctrl+O. Existing YAML settings, automatic discovery, and reload-on-return remain supported.

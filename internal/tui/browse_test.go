@@ -218,26 +218,14 @@ func TestPanelNavigationPreservesSelection(t *testing.T) {
 	}
 }
 
-func TestPanelNavigationLettersRemainInputText(t *testing.T) {
-	for _, screen := range []string{"search", "catalog form"} {
-		t.Run(screen, func(t *testing.T) {
-			m := New(nil, &catalog.Document{}, nil)
-			if screen == "search" {
-				m.Update(tea.KeyPressMsg{Code: '/', Text: "/"})
-			} else {
-				m.CatalogOpen = true
-				m.Form = newForm(nil)
-			}
-			for _, key := range "hl" {
-				m.Update(tea.KeyPressMsg{Code: key, Text: string(key)})
-			}
-			value := m.Search.Value()
-			if m.Form != nil {
-				value = m.Form.Fields[0].Value()
-			}
-			if value != "hl" || m.Focus != 0 {
-				t.Fatalf("text=%q, panel=%d", value, m.Focus)
-			}
-		})
+func TestPanelNavigationLettersRemainSearchText(t *testing.T) {
+	m := New(nil, &catalog.Document{}, nil)
+	defer m.Close()
+	m.Update(tea.KeyPressMsg{Code: '/', Text: "/"})
+	for _, key := range "hl" {
+		m.Update(tea.KeyPressMsg{Code: key, Text: string(key)})
+	}
+	if m.Search.Value() != "hl" || m.Focus != 0 {
+		t.Fatalf("text=%q, panel=%d", m.Search.Value(), m.Focus)
 	}
 }
