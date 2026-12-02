@@ -95,7 +95,7 @@ A file may have several discovery sources. It is shown once per application, wit
 
 ## Your configuration
 
-**Ctrl+O** creates or opens your personal cfgm configuration with your chosen editor. Its location is shown in the catalog screen:
+**Ctrl+O** creates or opens your personal cfgm configuration with your chosen editor. The file is located at:
 
 ```text
 ${XDG_CONFIG_HOME}/cfgm/config.yml
@@ -103,7 +103,7 @@ ${XDG_CONFIG_HOME}/cfgm/config.yml
 
 The default location is `~/.config/cfgm/config.yml`.
 
-A missing file means no personal overrides. The default scanner still runs. A personal file may contain `discovery`, `applications`, or both. Remove `max_depth`, `scan_home_hidden_files`, and `scan_home_hidden_directories` from older personal files; these options are no longer supported. Ctrl+O and in-app saves start a new scan after saving/returning; `r` can also reload external changes. Save or cancel a form before opening the file externally.
+A missing file means no personal overrides. The default scanner still runs. A personal file may contain `discovery`, `applications`, or both. Remove `max_depth`, `scan_home_hidden_files`, and `scan_home_hidden_directories` from older personal files; these options are no longer supported. Returning from the Ctrl+O editor starts a new scan; `r` can also reload external changes.
 
 ### Customize scanning
 
@@ -159,7 +159,7 @@ applications:
 - `directories` declares ownership and adds a configuration directory to scan using the normal filters and limits.
 - `platform_paths.linux` and `platform_directories.linux` select Linux-specific lists inside an application entry.
 
-Duplicate IDs inside the personal file are invalid. Matching an ID between the base and personal files is how an override works. Malformed entries are reported while valid entries remain usable. Invalid discovery settings fall back to the base scanning settings. In-app catalog edits preserve discovery settings and unrelated/malformed records.
+Duplicate IDs inside the personal file are invalid. Matching an ID between the base and personal files is how an override works. Malformed entries are reported while valid entries remain usable. Invalid discovery settings fall back to the base scanning settings.
 
 ## Paths and environment variables
 
