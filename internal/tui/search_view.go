@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"image"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -26,20 +27,25 @@ func searchLine(text string, width int, selected bool) string {
 	return renderWithBaseColors(style, ansi.Truncate(text, max(1, width), "…"))
 }
 
-func (m *Model) searchResultLines(width, height int) []string {
+type searchResultRow struct {
+	text  string
+	index int
+}
+
+func (m *Model) visibleSearchRows(height int) []searchResultRow {
 	if height < 1 {
 		return nil
 	}
-	var rows []string
+	var rows []searchResultRow
 	selectedRow := 0
 	lastPath := ""
 	for i, result := range m.SearchResults {
 		path := searchPath(result.File.Path, m.Home)
 		if m.SearchMode == ContentSearch && result.File.Path != lastPath {
 			if len(rows) > 0 {
-				rows = append(rows, "")
+				rows = append(rows, searchResultRow{index: -1})
 			}
-			rows = append(rows, searchLine(path, width, false))
+			rows = append(rows, searchResultRow{text: path, index: -1})
 			lastPath = result.File.Path
 		}
 		text := "  " + path
@@ -50,7 +56,7 @@ func (m *Model) searchResultLines(width, height int) []string {
 			selectedRow = len(rows)
 			text = "> " + strings.TrimPrefix(text, "  ")
 		}
-		rows = append(rows, searchLine(text, width, i == m.ResultIndex))
+		rows = append(rows, searchResultRow{text: text, index: i})
 	}
 	if len(rows) == 0 {
 		text := "No matches"
@@ -60,9 +66,18 @@ func (m *Model) searchResultLines(width, height int) []string {
 		if m.SearchMode == ContentSearch && m.Search.Value() == "" {
 			text = "Enter a regex to search contents"
 		}
-		rows = []string{searchLine(text, width, false)}
+		rows = []searchResultRow{{text: text, index: -1}}
 	}
-	return visibleLines(rows, selectedRow, height)
+	start, end := visibleRows(len(rows), selectedRow, height)
+	return rows[start:end]
+}
+
+func (m *Model) searchResultLines(width, height int) []string {
+	var lines []string
+	for _, row := range m.visibleSearchRows(height) {
+		lines = append(lines, searchLine(row.text, width, row.index == m.ResultIndex))
+	}
+	return lines
 }
 
 func (m *Model) searchPreviewLines(width, height int) []string {
@@ -111,10 +126,47 @@ func searchPanel(title string, rows []string, width, height int, active bool) st
 		Foreground(browseText).Background(panelBackground).Render(body)
 }
 
+type searchGeometry struct {
+	framed, stacked  bool
+	queryWidth       int
+	tabs             [2]image.Rectangle
+	results, preview image.Rectangle
+}
+
+func (m *Model) searchGeometry(inner int) searchGeometry {
+	layout := searchGeometry{framed: m.Height >= 14}
+	x, inputY, panelsY := 0, 2, 5
+	paneHeight := max(3, m.Height-6)
+	if layout.framed {
+		x, inputY, panelsY = 2, 4, 7
+		paneHeight = max(3, m.Height-10)
+	}
+	// The input border and gap after the query both occupy one column.
+	tabWidth := min(10, max(8, (inner-8)/2))
+	layout.queryWidth = max(1, inner-2*tabWidth-4)
+	tabX := x + layout.queryWidth + 2
+	for i := range layout.tabs {
+		layout.tabs[i] = image.Rect(tabX, inputY, tabX+tabWidth, inputY+1)
+		tabX += tabWidth + 1
+	}
+	layout.stacked = m.Width < 70 && paneHeight >= 9
+	if layout.stacked {
+		firstHeight := (paneHeight - 1) / 2
+		layout.results = image.Rect(x, panelsY, x+inner, panelsY+firstHeight)
+		layout.preview = image.Rect(x, layout.results.Max.Y, x+inner, panelsY+paneHeight-1)
+	} else {
+		leftWidth := max(1, (inner-1)/2-2) + 2
+		layout.results = image.Rect(x, panelsY, x+leftWidth, panelsY+paneHeight)
+		layout.preview = image.Rect(layout.results.Max.X+1, panelsY, x+inner, panelsY+paneHeight)
+	}
+	return layout
+}
+
 func (m *Model) searchView() string {
 	inner := m.searchInnerWidth()
+	layout := m.searchGeometry(inner)
 	rootStyle := lipgloss.NewStyle().Width(inner).Foreground(browseText).Background(browseBackground)
-	tabWidth := min(10, max(8, (inner-8)/2))
+	tabWidth := layout.tabs[0].Dx()
 	tab := func(label string, active bool) string {
 		style := lipgloss.NewStyle().Width(tabWidth).Align(lipgloss.Center).Foreground(browseMuted).Background(panelBackground)
 		if active {
@@ -123,7 +175,7 @@ func (m *Model) searchView() string {
 		return style.Render(label)
 	}
 	tabs := tab("Pathname", m.SearchMode == PathnameSearch) + " " + tab("Content", m.SearchMode == ContentSearch)
-	queryWidth := max(1, inner-2*tabWidth-4)
+	queryWidth := layout.queryWidth
 	query := lipgloss.NewStyle().Width(queryWidth).Background(panelBackground).Render(ansi.Truncate(m.Search.View(), queryWidth, ""))
 	input := lipgloss.NewStyle().Width(inner).Background(panelBackground).Border(lipgloss.NormalBorder()).BorderForeground(browseAccent).BorderBackground(panelBackground).Render(query + " " + tabs)
 	paths := map[string]bool{}
@@ -145,29 +197,19 @@ func (m *Model) searchView() string {
 		statusColor = errorColor
 	}
 	status = rootStyle.Foreground(statusColor).Render(clipLines(strings.ReplaceAll(files.Safe(status), "\n", " "), inner))
-	framed := m.Height >= 14
-	paneHeight := max(3, m.Height-6)
-	if framed {
-		paneHeight = max(3, m.Height-10)
-	}
+	leftWidth, leftHeight := layout.results.Dx()-2, layout.results.Dy()
+	rightWidth, rightHeight := layout.preview.Dx()-2, layout.preview.Dy()
+	results := searchPanel("Results", m.searchResultLines(leftWidth, leftHeight-3), leftWidth, leftHeight, true)
+	preview := searchPanel("Preview", m.searchPreviewLines(rightWidth, rightHeight-3), rightWidth, rightHeight, false)
 	var panels string
-	if m.Width < 70 && paneHeight >= 9 {
-		firstHeight := (paneHeight - 1) / 2
-		secondHeight := paneHeight - 1 - firstHeight
-		width := max(1, inner-2)
-		results := searchPanel("Results", m.searchResultLines(width, firstHeight-3), width, firstHeight, true)
-		preview := searchPanel("Preview", m.searchPreviewLines(width, secondHeight-3), width, secondHeight, false)
+	if layout.stacked {
 		panels = lipgloss.JoinVertical(lipgloss.Left, results, preview)
 	} else {
-		leftWidth := max(1, (inner-1)/2-2)
-		rightWidth := max(1, inner-leftWidth-5)
-		results := searchPanel("Results", m.searchResultLines(leftWidth, paneHeight-3), leftWidth, paneHeight, true)
-		preview := searchPanel("Preview", m.searchPreviewLines(rightWidth, paneHeight-3), rightWidth, paneHeight, false)
 		panels = lipgloss.JoinHorizontal(lipgloss.Top, results, " ", preview)
 	}
 	footer := rootStyle.Foreground(browseMuted).Render(clipLines("Tab mode · ↑/↓ move · Enter open · Ctrl+E edit · Esc back", inner))
 	title := rootStyle.Render(clipLines("Config Manager / Global Search", inner))
-	if framed {
+	if layout.framed {
 		blank := rootStyle.Render("")
 		body := title + "\n" + blank + "\n" + input + "\n" + status + "\n" + panels + "\n" + blank + "\n" + footer
 		style := lipgloss.NewStyle().Width(m.Width).MaxWidth(m.Width).Padding(0, 1).

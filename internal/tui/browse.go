@@ -10,7 +10,8 @@ import (
 
 func (m *Model) View() tea.View {
 	var content string
-	if m.Width < 28 || m.Height < 10 {
+	screenFits := m.screenFits()
+	if !screenFits {
 		style := lipgloss.NewStyle().Foreground(browseAccent).Background(browseBackground).
 			Width(max(1, m.Width)).Height(max(1, m.Height)).MaxHeight(max(1, m.Height))
 		content = style.Render(clipLines("Resize terminal to at least 28 × 10\nq quit · ctrl+c quit", m.Width))
@@ -19,12 +20,18 @@ func (m *Model) View() tea.View {
 	}
 	v := tea.NewView(content)
 	v.AltScreen = true
+	if screenFits && !m.OpeningConfig {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
 	return v
 }
-func visibleLines(lines []string, selected, height int) []string {
+
+func (m *Model) screenFits() bool { return m.Width >= 28 && m.Height >= 10 }
+
+func visibleRows(count, selected, height int) (int, int) {
 	height = max(1, height)
-	start := max(0, min(selected-height+1, len(lines)-height))
-	return lines[start:min(len(lines), start+height)]
+	start := max(0, min(selected-height+1, count-height))
+	return start, min(count, start+height)
 }
 func clipLines(text string, width int) string {
 	lines := strings.Split(text, "\n")

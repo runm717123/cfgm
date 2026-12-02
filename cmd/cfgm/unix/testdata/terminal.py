@@ -7,6 +7,9 @@ if scenario in ('failure','open-config-failure'):env['VISUAL']=os.path.join(home
 if scenario=='browse':
  os.makedirs(os.path.join(home,'.config','nvim'))
  open(os.path.join(home,'.config','nvim','init.lua'),'w').write('return {neovim_contents=true}\n')
+if scenario=='mouse':
+ with open(os.path.join(home,'.codex','config.toml'),'a') as config:
+  config.write('# preview filler\n'*7 + 'wheel_marker = true\n')
 if scenario=='discovery':
  os.makedirs(os.path.join(home,'.config','unregistered'))
  open(os.path.join(home,'.config','unregistered','settings.toml'),'w').write("value = 'unknown_original'\n")
@@ -28,6 +31,11 @@ if pid==0:
 fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',40,140,0,0))
 terminal=Terminal(pid,master)
 wait_for=terminal.wait_for
+
+def send_mouse(button, x, y, ending='M'):
+ # SGR reports one-based terminal coordinates.
+ os.write(master, f'\x1b[<{button};{x+1};{y+1}{ending}'.encode())
+
 try:
  wait_for(b'Ctrl+O config')
  os.write(master,b'/codex');wait_for(b'> ~/.codex/config.toml')
@@ -90,6 +98,18 @@ try:
    os.write(master,key);wait_for(title)
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',3,20,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'Resize terminal')
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',40,140,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'neovim_contents')
+ elif scenario=='mouse':
+  assert b'\x1b[?1002h' in terminal.transcript
+  fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',20,60,0,0))
+  os.kill(pid,signal.SIGWINCH)
+  wait_for(b'1 Apps')
+  send_mouse(0,19,2)
+  send_mouse(0,19,2,'m')
+  wait_for(b'before')
+  # The preview reserves a row for the file's discovery reason.
+  send_mouse(65,9,9)
+  send_mouse(65,9,9)
+  wait_for(b'wheel_marker')
  elif scenario=='failure':
   before=open(path,'rb').read()
   os.write(master,b'e');wait_for(b'Editor failed')
@@ -108,7 +128,10 @@ try:
  if scenario=='watch':
   os.chmod(path,0);wait_for(b'inaccessible',1.95)
   os.chmod(path,0o600);wait_for(b'restored',1.95)
- os.write(master,b'q')
+ if scenario=='mouse':
+  send_mouse(0,22,17)
+ else:
+  os.write(master,b'q')
  terminal.wait_for_exit()
  print(scenario+' passed')
 finally:

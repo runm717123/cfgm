@@ -160,6 +160,22 @@ func (m *Model) leaveSearch() {
 	m.Search.Blur()
 }
 
+func (m *Model) setSearchMode(mode SearchMode) tea.Cmd {
+	if m.SearchMode == mode {
+		return nil
+	}
+	m.SearchMode = mode
+	return m.startSearch(false)
+}
+
+func (m *Model) selectSearchResult(index int) tea.Cmd {
+	if index < 0 || index >= len(m.SearchResults) || index == m.ResultIndex {
+		return nil
+	}
+	m.ResultIndex = index
+	return m.selectionChanged()
+}
+
 func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
@@ -169,21 +185,15 @@ func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Batch(m.loadPreview(), m.startWatch())
 		case "tab", "shift+tab":
 			if m.SearchMode == PathnameSearch {
-				m.SearchMode = ContentSearch
-			} else {
-				m.SearchMode = PathnameSearch
+				return m, m.setSearchMode(ContentSearch)
 			}
-			return m, m.startSearch(false)
+			return m, m.setSearchMode(PathnameSearch)
 		case "down", "up":
-			if len(m.SearchResults) == 0 {
-				return m, nil
-			}
 			delta := 1
 			if key.String() == "up" {
 				delta = -1
 			}
-			m.ResultIndex = max(0, min(len(m.SearchResults)-1, m.ResultIndex+delta))
-			return m, m.selectionChanged()
+			return m, m.selectSearchResult(m.ResultIndex + delta)
 		case "ctrl+e":
 			return m, m.edit()
 		case "enter":

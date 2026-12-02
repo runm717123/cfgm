@@ -14,6 +14,8 @@ Tab / h / l  Switch panel
 Shift+Tab  Previous panel
 j / k / ↑ / ↓  Move selection / scroll preview
 PgDn / PgUp  Preview page
+Click  Focus a panel or select a row
+Mouse wheel  Move selection or scroll preview
 
 Actions
 /  Search
@@ -31,6 +33,7 @@ Ctrl+C  Quit from any screen
 Search
 Tab / Shift+Tab  Switch Pathname / Content
 Up / Down  Select a result and update its preview
+Click  Switch search mode or select a result
 Enter  Open the selected search result in browsing
 Ctrl+E  Edit the selected search result
 Esc  Return to browsing
@@ -100,22 +103,27 @@ func (m *Model) helpView() string {
 	return m.modalView("Keyboard shortcuts", visible, footer)
 }
 func (m *Model) helpUpdate(key string) (tea.Model, tea.Cmd) {
-	last := max(0, len(m.helpLines())-m.modalPageHeight())
 	switch key {
 	case "esc", "q", "enter":
 		m.HelpOpen = false
 	case "j", "down":
-		m.HelpScroll = min(last, m.HelpScroll+1)
+		m.scrollHelp(1)
 	case "k", "up":
-		m.HelpScroll = max(0, m.HelpScroll-1)
+		m.scrollHelp(-1)
 	case "pgdown":
-		m.HelpScroll = min(last, m.HelpScroll+m.modalPageHeight())
+		m.scrollHelp(m.modalPageHeight())
 	case "pgup":
-		m.HelpScroll = max(0, m.HelpScroll-m.modalPageHeight())
+		m.scrollHelp(-m.modalPageHeight())
 	case "home":
 		m.HelpScroll = 0
 	case "end":
-		m.HelpScroll = last
+		m.HelpScroll = m.lastHelpRow()
 	}
 	return m, nil
 }
+
+func (m *Model) scrollHelp(delta int) {
+	m.HelpScroll = min(m.lastHelpRow(), max(0, m.HelpScroll+delta))
+}
+
+func (m *Model) lastHelpRow() int { return max(0, len(m.helpLines())-m.modalPageHeight()) }
