@@ -4,11 +4,11 @@ Use this guide for source changes, architecture, validation, and releases. Consu
 
 ## Working agreement
 
-Before changing code, read the [code constitution](.specify/memory/constitution.md). It defines the project's readability, design, behavior-testing, regression, and compatibility requirements. Update the relevant documentation when commands, configuration, or public behavior change.
+Before changing code, read the [code constitution](constitution.md). It defines the project's readability, design, behavior-testing, regression, and compatibility requirements. Update the relevant documentation when commands, configuration, or public behavior change.
 
 Keep consumer documentation aligned with release readiness: Linux AMD64 (`x86_64`) is the only release target. Linux ARM64, macOS, and Windows are not ready for end users and are excluded from release packaging and publication. Cross-compilation alone does not establish native support.
 
-When changing discovery or catalog behavior, consult the [discovery contract](specs/001-config-manager/contracts/discovery.md) and [catalog contract](specs/001-config-manager/contracts/catalog.md). For keyboard or screen changes, read the [terminal interface contract](specs/001-config-manager/contracts/cli.md). Keep the corresponding user instructions current.
+When changing discovery or catalog behavior, consult the [consumer discovery guide](docs/automatic-discovery.md). For keyboard or screen changes, read the usage instructions in [README.md](README.md). Keep the corresponding user instructions current.
 
 ## Build and run
 
@@ -40,7 +40,7 @@ If the environment makes the default Go build cache read-only, prefix Go command
 
 The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests require exactly one Linux AMD64 archive and its checksum file, inspect the static ELF executable and archive contents, verify the checksum, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
 
-For manual interaction checks, use the [acceptance guide](specs/001-config-manager/quickstart.md). The [validation record](specs/001-config-manager/implementation-validation.md) contains dated evidence and outstanding native/usability checks. Earlier entries describe earlier increments; check the latest relevant section before treating a behavior or measurement as current.
+For manual interaction checks, follow the usage instructions in [README.md](README.md) and the observable rules in the [consumer discovery guide](docs/automatic-discovery.md). Record the environment, steps, and observed results when reporting validation.
 
 ## Source ownership
 
@@ -62,7 +62,7 @@ Native implementations and fixtures belong in `internal/platform/linux/`, `windo
 
 macOS source files use Go's `_darwin.go` suffix inside the `macos/` directory. Portable Windows pathname grammar lives in `internal/platform/windows/pathsyntax/` and imports no native APIs. Shared catalog, discovery, and TUI code stays independent of runtime OS branches. Native CLI fixtures live under `cmd/cfgm/unix/` and `cmd/cfgm/windows/`.
 
-For deferred platform work, preserve these existing locations and defaults: macOS stores personal settings at `~/Library/Application Support/cfgm/config.yml` and uses `vi` as the editor fallback; Windows uses `${APPDATA}/cfgm/config.yml` and `notepad.exe`. Windows source builds use `go build -o cfgm.exe ./cmd/cfgm`. Platform-specific configuration keys are described in the discovery/catalog contracts. These implementation details are not release-readiness claims.
+For deferred platform work, preserve these existing locations and defaults: macOS stores personal settings at `~/Library/Application Support/cfgm/config.yml` and uses `vi` as the editor fallback; Windows uses `${APPDATA}/cfgm/config.yml` and `notepad.exe`. Windows source builds use `go build -o cfgm.exe ./cmd/cfgm`. Consult the native adapters and catalog types for platform-specific configuration keys. These implementation details are not release-readiness claims.
 
 ### Discovery and configuration ownership
 
@@ -103,4 +103,4 @@ Keep `README.md`, `LICENSE`, and the consumer discovery guide in release archive
 
 ## Design references
 
-For feature scope and contracts, start with [spec.md](specs/001-config-manager/spec.md) and the contracts linked above. For implementation history, consult [tasks.md](specs/001-config-manager/tasks.md) and the dated validation record. [docs/plan.md](docs/plan.md) records the original product brief; current code, contracts, and later validation supersede its older feature descriptions.
+Use [README.md](README.md), the [consumer discovery guide](docs/automatic-discovery.md), and the source code for current behavior. [docs/plan.md](docs/plan.md) records the original product brief; current implementation and user documentation supersede its older feature descriptions.
