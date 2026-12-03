@@ -2,13 +2,21 @@ package tui
 
 import (
 	"fmt"
+	"image"
 	"path/filepath"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"cfgm/internal/files"
+)
+
+const (
+	wideBrowseWidth = 90
+	browsePaddingX  = 1
+	fileRowHeight   = 3
 )
 
 func singleLine(text string) string {
@@ -33,13 +41,42 @@ func alignEnds(left, right string, width int) string {
 
 func (m *Model) browseWidths() [3]int {
 	width := max(4, m.Width-2)
-	if m.Width < 90 {
+	if m.Width < wideBrowseWidth {
 		return [3]int{width, width, width}
 	}
 	available := width - 2 // One column between panels.
 	apps := available * 22 / 100
 	paths := available * 33 / 100
 	return [3]int{apps, paths, available - apps - paths}
+}
+
+type browseGeometry struct {
+	panels      [3]image.Rectangle
+	paddingY    int
+	panelHeight int
+	footerY     int
+}
+
+func (m *Model) browseGeometry(widths [3]int) browseGeometry {
+	var layout browseGeometry
+	if m.Height >= 12 {
+		layout.paddingY = 1
+	}
+	wide := m.Width >= wideBrowseWidth
+	layout.panelHeight = m.Height - 5 - 2*layout.paddingY
+	if !wide {
+		layout.panelHeight--
+	}
+	layout.panelHeight = max(3, layout.panelHeight)
+	x, y := browsePaddingX, layout.paddingY+2
+	for i, width := range widths {
+		if wide || i == m.Focus {
+			layout.panels[i] = image.Rect(x, y, x+width, y+layout.panelHeight)
+			x += width + 1
+		}
+	}
+	layout.footerY = y + layout.panelHeight + 2
+	return layout
 }
 
 func browseRow(text string, width int, selected, focused bool) string {
@@ -82,8 +119,10 @@ func (m *Model) browseApps(width, height int) []string {
 	if len(m.Apps) == 0 {
 		return []string{"No configuration files", "found yet.", "", "Ctrl+O config"}
 	}
+	start, end := visibleRows(len(m.Apps), m.AppIndex, height)
 	var rows []string
-	for i, app := range m.Apps {
+	for i := start; i < end; i++ {
+		app := m.Apps[i]
 		prefix := "  "
 		if i == m.AppIndex {
 			prefix = "› "
@@ -91,7 +130,13 @@ func (m *Model) browseApps(width, height int) []string {
 		text := alignEnds(prefix+singleLine(app.Name), fmt.Sprint(len(app.Files)), width)
 		rows = append(rows, browseRow(text, width, i == m.AppIndex, m.Focus == 0))
 	}
-	return visibleLines(rows, m.AppIndex, height)
+	return rows
+}
+
+func (m *Model) browseFileStart(height int) int {
+	// Keep each filename with its path, including when only one row fits.
+	perScreen := max(1, height/fileRowHeight)
+	return max(0, m.FileIndex-perScreen+1) * fileRowHeight
 }
 
 func (m *Model) browseFiles(width, height int) []string {
@@ -110,9 +155,7 @@ func (m *Model) browseFiles(width, height int) []string {
 		path := ansi.Truncate(singleLine(searchPath(file.Path, m.Home)), max(1, width-1), "…")
 		rows = append(rows, lipgloss.NewStyle().Foreground(browseMuted).Render(" "+path), "")
 	}
-	// Keep each filename with its path, including when only one row fits.
-	perScreen := max(1, height/3)
-	start := max(0, m.FileIndex-perScreen+1) * 3
+	start := m.browseFileStart(height)
 	return rows[start:min(len(rows), start+height)]
 }
 
@@ -153,6 +196,15 @@ func (m *Model) browsePreviewRows(width int) ([]browsePreviewRow, int) {
 		}
 	}
 	return rows, len(lines)
+}
+
+func (m *Model) scrollBrowsePreview(delta int) {
+	if delta < 0 {
+		m.Scroll = max(0, m.Scroll+delta)
+		return
+	}
+	rows, _ := m.browsePreviewRows(m.browseWidths()[2] - 4)
+	m.Scroll = min(m.Scroll+delta, max(0, len(rows)-1))
 }
 
 func previewFormat(path, appID string) string {
@@ -217,34 +269,84 @@ func (m *Model) browseHeader(width int) string {
 	return alignEnds(title, lipgloss.NewStyle().Foreground(browseMuted).Render(path), width)
 }
 
-func (m *Model) browseFooter(width int) string {
-	items := []string{"1/2/3 Focus", "/ Search", "e Edit", "r Rescan", "Ctrl+O config", "Ctrl+K Shortcuts", "q Quit"}
-	if m.Width < 90 {
-		items = []string{"1/2/3 focus · / search · e edit · q quit", "Ctrl+O config · Ctrl+K shortcuts"}
-		if width < 36 {
-			items = []string{"1/2/3 focus · / · q quit", "Ctrl+O config · Ctrl+K"}
+type browseControl struct {
+	label string
+	key   tea.KeyPressMsg
+}
+
+type browseControlRow struct {
+	controls  []browseControl
+	separator string
+}
+
+func (r browseControlRow) render(active int) string {
+	labels := make([]string, len(r.controls))
+	for i, control := range r.controls {
+		labels[i] = control.label
+		if i == active {
+			labels[i] = accent(control.label)
 		}
 	}
-	gap := max(1, (width-ansi.StringWidth(strings.Join(items, "")))/max(1, len(items)-1))
-	text := strings.Join(items, strings.Repeat(" ", gap))
-	if m.Width < 90 {
-		text = strings.Join(items, "\n")
+	return strings.Join(labels, r.separator)
+}
+
+func (r browseControlRow) keyAt(x int) (tea.KeyPressMsg, bool) {
+	for _, control := range r.controls {
+		width := ansi.StringWidth(control.label)
+		if x >= 0 && x < width {
+			return control.key, true
+		}
+		x -= width + ansi.StringWidth(r.separator)
 	}
-	return lipgloss.NewStyle().Width(width).Foreground(browseText).Background(lipgloss.Color("#202430")).Render(clipLines(text, width))
+	return tea.KeyPressMsg{}, false
+}
+
+var browseTabs = browseControlRow{controls: []browseControl{
+	{"1 Apps", tea.KeyPressMsg{Code: '1'}},
+	{"2 Files", tea.KeyPressMsg{Code: '2'}},
+	{"3 Preview", tea.KeyPressMsg{Code: '3'}},
+}, separator: "  "}
+
+func (m *Model) browseFooterRows(width int) []browseControlRow {
+	search := browseControl{"/ Search", tea.KeyPressMsg{Code: '/'}}
+	edit := browseControl{"e Edit", tea.KeyPressMsg{Code: 'e'}}
+	rescan := browseControl{"r Rescan", tea.KeyPressMsg{Code: 'r'}}
+	config := browseControl{"Ctrl+O config", tea.KeyPressMsg{Code: 'o', Mod: tea.ModCtrl}}
+	shortcuts := browseControl{"Ctrl+K Shortcuts", tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl}}
+	quit := browseControl{"q Quit", tea.KeyPressMsg{Code: 'q'}}
+	if m.Width < wideBrowseWidth {
+		search.label, edit.label, quit.label = "/ search", "e edit", "q quit"
+		shortcuts.label = "Ctrl+K shortcuts"
+		if width < 36 {
+			shortcuts.label = "Ctrl+K"
+		}
+		return []browseControlRow{
+			{[]browseControl{search, edit, quit}, " · "},
+			{[]browseControl{config, shortcuts}, " · "},
+		}
+	}
+	controls := []browseControl{search, edit, rescan, config, shortcuts, quit}
+	labelWidth := 0
+	for _, control := range controls {
+		labelWidth += ansi.StringWidth(control.label)
+	}
+	gap := max(1, (width-labelWidth)/(len(controls)-1))
+	return []browseControlRow{{controls, strings.Repeat(" ", gap)}}
+}
+
+func (m *Model) browseFooter(width int) string {
+	var lines []string
+	for _, row := range m.browseFooterRows(width) {
+		lines = append(lines, row.render(-1))
+	}
+	return lipgloss.NewStyle().Width(width).Foreground(browseText).Background(lipgloss.Color("#202430")).Render(strings.Join(lines, "\n"))
 }
 
 func (m *Model) browseLayout() string {
-	width := max(1, m.Width-2)
-	verticalPadding := 1
-	if m.Height < 12 {
-		verticalPadding = 0
-	}
-	height := m.Height - 5 - 2*verticalPadding
-	if m.Width < 90 {
-		height--
-	}
-	height = max(3, height)
+	width := m.Width - 2*browsePaddingX
 	widths := m.browseWidths()
+	layout := m.browseGeometry(widths)
+	height := layout.panelHeight
 	preview, position := m.browsePreview(widths[2]-4, height-2)
 	panels := []struct {
 		title string
@@ -256,7 +358,7 @@ func (m *Model) browseLayout() string {
 	}
 	var rendered []string
 	for i, panel := range panels {
-		if m.Width >= 90 || i == m.Focus {
+		if !layout.panels[i].Empty() {
 			rendered = append(rendered, browsePanel(panel.title, panel.rows, widths[i], height, i == m.Focus))
 		}
 	}
@@ -273,14 +375,17 @@ func (m *Model) browseLayout() string {
 		status += fmt.Sprintf(" · %s (%d diagnostics; ? view all)", singleLine(m.Diagnostics[0]), len(m.Diagnostics))
 	}
 	status = lipgloss.NewStyle().Foreground(color).Render(status)
-	if m.Width < 90 && m.Focus != 2 {
+	if m.Width < wideBrowseWidth && m.Focus != 2 {
 		position = ""
 	}
 	status = alignEnds(status, lipgloss.NewStyle().Foreground(browseMuted).Render(position), width)
 	rule := lipgloss.NewStyle().Foreground(browseBorder).Render(strings.Repeat("─", width))
+	if m.Width < wideBrowseWidth {
+		rule = browseTabs.render(m.Focus)
+	}
 	body := m.browseHeader(width) + "\n" + rule + "\n" + lipgloss.JoinHorizontal(lipgloss.Top, renderedWithGaps(rendered)...) +
 		"\n" + status + "\n\n" + m.browseFooter(width)
-	style := lipgloss.NewStyle().Width(m.Width).MaxWidth(m.Width).Padding(verticalPadding, 1).
+	style := lipgloss.NewStyle().Width(m.Width).MaxWidth(m.Width).Padding(layout.paddingY, browsePaddingX).
 		Foreground(browseText).Background(browseBackground)
 	return renderWithBaseColors(style, body)
 }
