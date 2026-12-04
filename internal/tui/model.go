@@ -111,9 +111,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.Search, inputCmd = m.Search.Update(msg)
 			return m, tea.Batch(inputCmd, m.loadPreview())
 		}
+	case tea.MouseMsg:
+		return m, m.mouseUpdate(msg)
 	case tea.KeyPressMsg:
 		key := msg.String()
-		if key == "ctrl+c" || (key == "q" && (m.Width < 28 || m.Height < 10)) {
+		if key == "ctrl+c" || (key == "q" && !m.screenFits()) {
 			m.Close()
 			return m, tea.Quit
 		}
@@ -138,11 +140,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.Dialog != "" {
 			if key == "j" || key == "down" {
-				m.DialogScroll = min(m.DialogScroll+1, max(0, len(m.dialogLines())-m.modalPageHeight()))
+				m.scrollDialog(1)
 				return m, nil
 			}
 			if key == "k" || key == "up" {
-				m.DialogScroll = max(0, m.DialogScroll-1)
+				m.scrollDialog(-1)
 				return m, nil
 			}
 			if key == "esc" || key == "q" || key == "enter" {
@@ -210,15 +212,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.Focus = (m.Focus + 2) % 3
 		case "j", "down":
 			if m.Focus == 2 {
-				rows, _ := m.browsePreviewRows(m.browseWidths()[2] - 4)
-				m.Scroll = min(m.Scroll+1, max(0, len(rows)-1))
+				m.scrollBrowsePreview(1)
 				return m, nil
 			}
 			m.move(1)
 			return m, m.selectionChanged()
 		case "k", "up":
 			if m.Focus == 2 {
-				m.Scroll = max(0, m.Scroll-1)
+				m.scrollBrowsePreview(-1)
 				return m, nil
 			}
 			m.move(-1)
@@ -244,6 +245,8 @@ func (m *Model) move(delta int) {
 	}
 	if m.Focus == 1 {
 		n := len(m.Apps[m.AppIndex].Files)
-		m.FileIndex = (m.FileIndex + delta + n) % n
+		if n > 0 {
+			m.FileIndex = (m.FileIndex + delta + n) % n
+		}
 	}
 }

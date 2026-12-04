@@ -393,3 +393,29 @@ func TestEnvironmentShowsIntegrationStateAndSessionSaveLifetime(t *testing.T) {
 		})
 	}
 }
+
+func TestEnvironmentMouseDoesNotSelectConfigurations(t *testing.T) {
+	m := environmentFixture(t)
+	m.AppIndex, m.FileIndex, m.Focus, m.Scroll = 0, 1, 1, 3
+	if m.View().MouseMode != tea.MouseModeNone {
+		t.Fatal("environment view enabled configuration mouse controls")
+	}
+	for _, msg := range []tea.Msg{
+		tea.MouseClickMsg{X: 2, Y: 4, Button: tea.MouseLeft},
+		tea.MouseWheelMsg{X: 40, Y: 5, Button: tea.MouseWheelDown},
+		tea.MouseWheelMsg{X: 100, Y: 5, Button: tea.MouseWheelUp},
+	} {
+		_, cmd := m.Update(msg)
+		if cmd != nil || m.AppIndex != 0 || m.FileIndex != 1 || m.Focus != 1 || m.Scroll != 3 {
+			t.Fatal("environment mouse input changed hidden configuration state")
+		}
+	}
+	envKey(m, 'k', tea.ModCtrl)
+	if m.View().MouseMode != tea.MouseModeCellMotion {
+		t.Fatal("help overlay lost mouse scrolling")
+	}
+	m.Update(tea.MouseWheelMsg{X: 10, Y: 5, Button: tea.MouseWheelDown})
+	if m.HelpScroll != 1 {
+		t.Fatal("help overlay did not scroll above environment view")
+	}
+}

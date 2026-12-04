@@ -82,3 +82,8 @@ func (m *Model) modalView(title string, rows []string, footer string) string {
 func (m *Model) dialogLines() []string {
 	return strings.Split(ansi.Hardwrap(files.Safe(m.Dialog), max(1, m.modalWidth()-6), true), "\n")
 }
+
+func (m *Model) scrollDialog(delta int) {
+	last := max(0, len(m.dialogLines())-m.modalPageHeight())
+	m.DialogScroll = min(last, max(0, m.DialogScroll+delta))
+}

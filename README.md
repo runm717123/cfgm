@@ -2,7 +2,7 @@
 
 **Find, search, and edit your application configurations from one terminal.**
 
-Config Manager (`cfgm`) brings scattered configuration files into a keyboard-driven interface. It discovers files in your user configuration directories, groups them by application, and lets you preview or open them in your preferred editor.
+Config Manager (`cfgm`) brings scattered configuration files into a terminal interface with keyboard and mouse controls. It discovers files in your user configuration directories, groups them by application, and lets you preview or open them in your preferred editor.
 
 [Download releases](https://github.com/runm717123/cfg-dev/releases) · [Discovery guide](docs/automatic-discovery.md) · [Report an issue](https://github.com/runm717123/cfg-dev/issues) · [MIT license](LICENSE)
 
@@ -159,7 +159,7 @@ Run cfgm as your normal user. Configuration-file browsing needs no initial confi
 ## First steps
 
 1. Launch `cfgm` and browse the applications and files it discovers.
-2. Select a file to preview it. Use `Tab` to move between panels.
+2. Select a file to preview it. Click a panel or press `Tab` to move between panels.
 3. Press `/` to search. Press `Tab` in search to switch between **Pathname** and **Content**.
 4. Press `e` while browsing to open a file in your editor.
 5. Press `Ctrl+K` at any time to see the full shortcut list.
@@ -193,6 +193,12 @@ cfgm checks `VISUAL` first, then `EDITOR`, and falls back to `vi`. Set either va
 | Quit | `q` while browsing; `Ctrl+C` from any screen |
 
 Narrow terminals show one focused panel at a time. Help can be opened while searching, preserving your current input.
+
+## Mouse controls
+
+- Click an application or file to select it and update the preview. In a narrow terminal, click **Apps**, **Files**, or **Preview** above the panel to switch panels.
+- Use the wheel over Applications or Files to move the selection, or over Preview to scroll the file. The wheel also scrolls the shortcut list and long dialogs.
+- Click a shortcut in the browse footer to run it. In search, click **Pathname** or **Content** to change modes, then click a result or use the wheel over the results to update the preview. Press `Enter` to return to browsing with that file selected.
 
 ## Environment variables
 

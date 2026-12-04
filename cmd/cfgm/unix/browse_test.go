@@ -6,6 +6,8 @@ import "testing"
 
 func TestBinarySearchAndResize(t *testing.T) { runTerminalScenario(t, "browse") }
 
+func TestBinaryMouseNavigation(t *testing.T) { runTerminalScenario(t, "mouse") }
+
 func TestBinaryOpenNewConfigAndHelp(t *testing.T) { runTerminalScenario(t, "open-config-new") }
 func TestBinaryOpenExistingConfig(t *testing.T)   { runTerminalScenario(t, "open-config-existing") }
 
