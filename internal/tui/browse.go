@@ -48,5 +48,8 @@ func (m *Model) browseView() string {
 	if m.Searching {
 		return m.searchView()
 	}
+	if m.EnvironmentOpen {
+		return m.environmentView()
+	}
 	return m.browseLayout()
 }

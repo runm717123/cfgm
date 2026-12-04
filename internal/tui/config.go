@@ -15,7 +15,11 @@ type configReadyMsg struct{ Err error }
 type ConfigEditorDoneMsg struct{ Err error }
 
 func (m *Model) ConfigEditorCommand() *exec.Cmd {
-	return files.EditorCommand(platform.Editor(m.Getenv), m.Catalog.Path)
+	command := files.EditorCommand(platform.Editor(m.editorGetenv), m.Catalog.Path)
+	if m.Environment != nil {
+		command.Env = m.Environment.Environ()
+	}
+	return command
 }
 func (m *Model) openConfig() tea.Cmd {
 	m.OpeningConfig = true

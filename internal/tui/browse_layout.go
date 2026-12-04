@@ -277,8 +277,7 @@ func (m *Model) browseLayout() string {
 		position = ""
 	}
 	status = alignEnds(status, lipgloss.NewStyle().Foreground(browseMuted).Render(position), width)
-	rule := lipgloss.NewStyle().Foreground(browseBorder).Render(strings.Repeat("─", width))
-	body := m.browseHeader(width) + "\n" + rule + "\n" + lipgloss.JoinHorizontal(lipgloss.Top, renderedWithGaps(rendered)...) +
+	body := m.browseHeader(width) + "\n" + m.viewTabs(width) + "\n" + lipgloss.JoinHorizontal(lipgloss.Top, renderedWithGaps(rendered)...) +
 		"\n" + status + "\n\n" + m.browseFooter(width)
 	style := lipgloss.NewStyle().Width(m.Width).MaxWidth(m.Width).Padding(verticalPadding, 1).
 		Foreground(browseText).Background(browseBackground)

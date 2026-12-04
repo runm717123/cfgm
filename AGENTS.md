@@ -2,6 +2,12 @@
 
 Use this guide for source changes, architecture, validation, and releases. Consumer installation and usage belong in [README.md](README.md).
 
+## Current scope
+
+- Target Linux AMD64 (`x86_64`). Windows OS and ARM CPU support are deferred; preserve existing platform code while keeping new implementation and validation focused on Linux AMD64.
+- For the Environment Variables feature, display values directly. Masking and reveal controls are deferred; this is a personal-use application.
+- Use the existing TUI design as the visual reference. The environment-variable plan's UI example provides layout guidance only.
+
 ## Working agreement
 
 Before changing code, read the [code constitution](constitution.md). It defines the project's readability, design, behavior-testing, regression, and compatibility requirements. Update the relevant documentation when commands, configuration, or public behavior change.
@@ -50,6 +56,7 @@ For manual interaction checks, follow the usage instructions in [README.md](READ
 | [internal/catalog](internal/catalog) | Definition loading, personal settings, discovery defaults, validation, and catalog saves |
 | [internal/discovery](internal/discovery) | Candidate merging, directory scans, ownership, and progress updates |
 | [internal/files](internal/files) | File access, preview reads, content search, editor handoff, and watches |
+| [internal/environment](internal/environment) | Session state, persistent user variables, and literal Bash/Zsh/Fish shell integration |
 | [internal/tui](internal/tui) | Models, views, keyboard flows, and asynchronous UI updates |
 | [internal/platform](internal/platform) | Platform facade and native adapters |
 | [config.yml](config.yml), [defaults.go](defaults.go) | Bundled cfgm definition and its build-time embedding |
@@ -75,6 +82,14 @@ Shared filters and exclusions are defined in [internal/catalog/discovery.go](int
 Catalog saves preserve unrelated YAML records, including advanced discovery settings. They compare the on-disk snapshot before publishing a staged write. Existing Unix modes are preserved; newly created catalogs are owner-only. Keep file discovery, preview, and search read-only; editor handoff receives the original absolute path as one argument.
 
 Preview reads are bounded to 32 KiB pages. Content search reads beyond the preview page and has no line-length cutoff. Only the selected file and its resolved target are watched, with a one-second recovery check. Preserve scan cancellation and rejection of stale generations when changing asynchronous work.
+
+### Environment variables
+
+For environment-variable or shell-integration changes, read [Environment variables](README.md#environment-variables). Session edits remain separate from cfgm's startup environment so discovery paths stay stable. Editor subprocesses receive the edited session environment. Shell integration publishes session changes only after a successful TUI exit. User values live in a separate JSON file beside the catalog, with atomic saves and stale-snapshot detection. System assignments are read-only and parsed in `internal/platform/linux/`.
+
+Environment tests execute Bash, Zsh, and Fish scripts and exercise the launching-shell boundary through a real PTY. Have all three shells and Python 3 available when validating this feature; inspect skipped tests if a shell is missing.
+
+`cfgm setup` previews and installs a managed initialization block after confirmation (`--yes` skips the prompt; `--dry-run` only previews). Native startup-file selection and atomic writes live in `internal/platform/linux/shell_setup_linux.go`; shell quoting lives in `internal/environment`. Preserve existing startup content, modes, symlinks, backups, and rejection of stale previews. Integration binds the selected executable's absolute path so an older installation on `PATH` cannot intercept it. Users restart their shell after setup. Keep the active/inactive indicator and cfgm-only Session save messages accurate.
 
 ## Performance measurements
 
