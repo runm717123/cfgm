@@ -12,6 +12,7 @@ const shortcutHelp = `Navigation
 1 / 2 / 3  Focus Applications / Files / Preview
 Tab / h / l  Switch panel
 Shift+Tab  Previous panel
+Ctrl+T  Switch Configurations / Environment Variables
 j / k / ↑ / ↓  Move selection / scroll preview
 PgDn / PgUp  Preview page
 Click  Focus a panel or select a row
@@ -29,6 +30,24 @@ Ctrl+K  Keyboard shortcuts
 Esc / q / Enter  Close dialog
 q  Quit browsing
 Ctrl+C  Quit from any screen
+
+Environment Variables
+1 / 2 / 3  Focus Scopes / Variables / Details
+/  Filter variable names (case-insensitive literal)
+Enter / Esc  Apply / clear name filter
+a / e / d  Add / edit / delete variable
+c  Copy value through terminal clipboard (OSC 52)
+r  Reload stored variables; retain session edits
+j / k / PgDn / PgUp  Scroll details
+System  Read-only /etc/environment assignments
+
+Environment form
+Tab / Shift+Tab  Next / previous field
+Left / Right / Space  Select Session / User scope
+Ctrl+S  Save variable
+Enter  Newline in Value; save in other fields
+Esc  Cancel without saving
+y / Esc  Confirm / cancel deletion
 
 Search
 Tab / Shift+Tab  Switch Pathname / Content

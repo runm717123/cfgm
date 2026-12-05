@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -18,9 +19,26 @@ import (
 var version = "dev"
 
 func run(args []string, getenv func(string) string, input io.Reader, output io.Writer) error {
+	options, args, err := parseSessionOptions(args)
+	if err != nil {
+		return err
+	}
 	if len(args) == 1 && args[0] == "--version" {
 		_, err := fmt.Fprintln(output, "cfgm", version)
 		return err
+	}
+	if len(args) > 0 {
+		if args[0] == "setup" {
+			return setupCommand(args[1:], getenv, input, output)
+		}
+		return shellCommand(args, getenv, output)
+	}
+	sessionFile, err := options.open()
+	if err != nil {
+		return err
+	}
+	if sessionFile != nil {
+		defer sessionFile.Close()
 	}
 
 	m, err := newBrowser(getenv)
@@ -28,7 +46,17 @@ func run(args []string, getenv func(string) string, input io.Reader, output io.W
 		return err
 	}
 	defer m.Close()
+	if m.Environment != nil {
+		m.Environment.Integrated = sessionFile != nil
+	}
 	_, err = tea.NewProgram(m, tea.WithInput(input), tea.WithOutput(output)).Run()
+	if err == nil && sessionFile != nil && m.Environment != nil {
+		var script string
+		script, err = m.Environment.SessionScript(options.shell)
+		if err == nil {
+			_, err = io.WriteString(sessionFile, script)
+		}
+	}
 	return err
 }
 
@@ -54,6 +82,7 @@ func newBrowser(getenv func(string) string) (*tui.Model, error) {
 	m.Version = version
 	m.Getenv = getenv
 	m.Home = roots.Home
+	configureEnvironment(m, filepath.Join(filepath.Dir(roots.Catalog), "environment.json"))
 	m.Rescan = func(ctx context.Context, emit func(discovery.Update)) {
 		scanRoots, err := platform.Resolve(getenv)
 		if err != nil {

@@ -10,6 +10,9 @@ func (m *Model) mouseUpdate(msg tea.MouseMsg) tea.Cmd {
 	if !m.screenFits() || m.OpeningConfig {
 		return nil
 	}
+	if m.EnvironmentOpen && !m.HelpOpen && m.Dialog == "" {
+		return nil
+	}
 	mouse := msg.Mouse()
 	point := image.Pt(mouse.X, mouse.Y)
 	if !point.In(image.Rect(0, 0, m.Width, m.Height)) {

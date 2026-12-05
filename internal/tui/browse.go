@@ -20,7 +20,7 @@ func (m *Model) View() tea.View {
 	}
 	v := tea.NewView(content)
 	v.AltScreen = true
-	if screenFits && !m.OpeningConfig {
+	if screenFits && !m.OpeningConfig && (!m.EnvironmentOpen || m.HelpOpen || m.Dialog != "") {
 		v.MouseMode = tea.MouseModeCellMotion
 	}
 	return v
@@ -32,6 +32,11 @@ func visibleRows(count, selected, height int) (int, int) {
 	height = max(1, height)
 	start := max(0, min(selected-height+1, count-height))
 	return start, min(count, start+height)
+}
+
+func visibleLines(lines []string, selected, height int) []string {
+	start, end := visibleRows(len(lines), selected, height)
+	return lines[start:end]
 }
 func clipLines(text string, width int) string {
 	lines := strings.Split(text, "\n")
@@ -54,6 +59,9 @@ func (m *Model) browseView() string {
 	}
 	if m.Searching {
 		return m.searchView()
+	}
+	if m.EnvironmentOpen {
+		return m.environmentView()
 	}
 	return m.browseLayout()
 }

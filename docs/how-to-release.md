@@ -23,7 +23,7 @@ git status --short
 git diff --stat
 ```
 
-For the first release, ensure the commit includes the [release workflow](../.github/workflows/release.yml), [packaging script](../scripts/release.sh), [packaging tests](../scripts/release_test.go), [workflow regression tests](../scripts/release_workflow_test.go), CLI version support, `README.md`, `AGENT.md`, `LICENSE`, and the relevant documentation. Include all intended application changes as well.
+For the first release, ensure the commit includes the [release workflow](../.github/workflows/release.yml), [packaging script](../scripts/release.sh), [packaging tests](../scripts/release_test.go), [workflow regression tests](../scripts/release_workflow_test.go), CLI version support, `README.md`, `AGENTS.md`, `LICENSE`, and the relevant documentation. Include all intended application changes as well.
 
 The workflow builds the **tagged commit**. Uncommitted files are excluded. Continue after the intended release changes are committed; keep unrelated work out of the release commit.
 
@@ -43,7 +43,7 @@ go vet ./...
 git diff --check
 ```
 
-All checks must pass before continuing. If your environment makes the default Go build cache read-only, prefix Go commands with `GOCACHE=/tmp/cfgm-go-cache` as described in [AGENT.md](../AGENT.md#validate-changes).
+All checks must pass before continuing. If your environment makes the default Go build cache read-only, prefix Go commands with `GOCACHE=/tmp/cfgm-go-cache` as described in [AGENTS.md](../AGENTS.md#validate-changes).
 
 Package the release into a fresh temporary directory, then verify its checksum and version:
 

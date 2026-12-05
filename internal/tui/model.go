@@ -10,10 +10,15 @@ import (
 
 	"cfgm/internal/catalog"
 	"cfgm/internal/discovery"
+	"cfgm/internal/environment"
 	"cfgm/internal/files"
 )
 
 type Model struct {
+	Environment                *environment.Manager
+	LoadSystemEnvironment      func() (map[string]string, error)
+	EnvironmentOpen            bool
+	Env                        environmentView
 	Apps                       []discovery.Application
 	Catalog                    *catalog.Document
 	Diagnostics                []string
@@ -100,6 +105,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.Width = msg.Width
 		m.Height = msg.Height
 		m.Search.SetWidth(max(1, m.searchInnerWidth()-28))
+		m.resizeEnvironmentForm()
 		if m.Searching {
 			var inputCmd tea.Cmd
 			m.Search, inputCmd = m.Search.Update(msg)
@@ -124,6 +130,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.OpeningConfig {
 			return m, nil
 		}
+		if m.EnvironmentOpen && (m.Env.Form != nil || m.Env.Deleting != nil) {
+			return m.environmentUpdate(msg)
+		}
 		if key == "ctrl+o" {
 			m.Dialog = ""
 			m.DialogScroll = 0
@@ -146,6 +155,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.Searching {
 			return m.searchUpdate(msg)
+		}
+		if key == "ctrl+t" {
+			m.EnvironmentOpen = !m.EnvironmentOpen
+			if m.EnvironmentOpen && m.Environment == nil {
+				m.Dialog = "Environment variable management is available on Linux AMD64."
+			}
+			return m, nil
+		}
+		if m.EnvironmentOpen {
+			return m.environmentUpdate(msg)
 		}
 		switch key {
 		case "1":
@@ -207,6 +226,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.selectionChanged()
 		}
 	default:
+		if m.EnvironmentOpen {
+			return m.environmentUpdate(msg)
+		}
 		if m.Searching {
 			return m.searchUpdate(msg)
 		}

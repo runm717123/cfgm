@@ -379,11 +379,11 @@ func (m *Model) browseLayout() string {
 		position = ""
 	}
 	status = alignEnds(status, lipgloss.NewStyle().Foreground(browseMuted).Render(position), width)
-	rule := lipgloss.NewStyle().Foreground(browseBorder).Render(strings.Repeat("─", width))
+	tabs := m.viewTabs(width)
 	if m.Width < wideBrowseWidth {
-		rule = browseTabs.render(m.Focus)
+		tabs = browseTabs.render(m.Focus)
 	}
-	body := m.browseHeader(width) + "\n" + rule + "\n" + lipgloss.JoinHorizontal(lipgloss.Top, renderedWithGaps(rendered)...) +
+	body := m.browseHeader(width) + "\n" + tabs + "\n" + lipgloss.JoinHorizontal(lipgloss.Top, renderedWithGaps(rendered)...) +
 		"\n" + status + "\n\n" + m.browseFooter(width)
 	style := lipgloss.NewStyle().Width(m.Width).MaxWidth(m.Width).Padding(layout.paddingY, browsePaddingX).
 		Foreground(browseText).Background(browseBackground)
