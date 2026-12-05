@@ -77,3 +77,31 @@ func TestContentSearchCancellationMissingFilesAndBinaryPlists(t *testing.T) {
 		t.Fatal("search rewrote binary preferences")
 	}
 }
+
+func TestContentPreviewBoundsLongLinesAndKeepsTheMatch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	longLine := strings.Repeat("x", PageBytes*8)
+	raw := longLine + "\nneedle\n" + longLine + "\ntrailing data\n"
+	if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
+		t.Fatal(err)
+	}
+	page := PreviewLine(context.Background(), path, 2, 3)
+	if page.Status != Available || len(page.Plain) > PageBytes {
+		t.Fatalf("preview status = %s, size = %d, limit = %d", page.Status, len(page.Plain), PageBytes)
+	}
+	lines := strings.Split(page.Plain, "\n")
+	if page.FirstLine != 1 || len(lines) != 3 || lines[1] != "needle" {
+		t.Fatal("preview lost the selected line or its line number")
+	}
+}
+
+func TestContentPreviewBalancesContextAtEndOfFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte("first\nsecond\r\nthird\nfourth\nneedle"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	page := PreviewLine(context.Background(), path, 5, 4)
+	if page.FirstLine != 2 || page.Plain != "second\nthird\nfourth\nneedle" {
+		t.Fatalf("unexpected end-of-file preview: line %d, %q", page.FirstLine, page.Plain)
+	}
+}

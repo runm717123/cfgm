@@ -258,7 +258,7 @@ See the [discovery guide](docs/automatic-discovery.md) for matching rules, appli
 
 **Pathname** search matches full paths. **Content** search reads the complete contents of discovered text files and shows matching line numbers. Search is case-sensitive by default; use `(?i)model` to ignore case or `\bmodel\b` to match a whole word.
 
-Select a result to update the preview. `Enter` opens it in browsing; `Ctrl+E` opens it directly in your editor. Invalid regular expressions are shown in the interface.
+Select a result to update the preview. Content previews keep up to 32 KiB of text around the selected line and may shorten long lines. Search still matches against the complete file. `Enter` opens the result in browsing; `Ctrl+E` opens it directly in your editor. Invalid regular expressions are shown in the interface.
 
 Previews refresh after editor saves and external changes to the selected file. Use `PgDn` and `PgUp` to read longer files. Binary property lists display a text-preview-unavailable message.
 
