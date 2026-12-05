@@ -1,0 +1,72 @@
+name: Codex security review
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  security:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.event.changes.base != null)
+    name: Scan PR changes (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - &verify-snapshot
+        name: Verify the current PR snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '[.head.sha, .base.ref, .base.sha] | @tsv')
+          expected=$(printf '%s\tmaster\t%s' "$PR_HEAD_SHA" "$PR_BASE_SHA")
+          live_base=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')
+          if [[ "$current" != "$expected" || "$live_base" != "$PR_BASE_SHA" ]]; then
+            echo 'The PR snapshot changed. Run the workflow on the current PR revision.' >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select scan or setup check
+        id: mode
+        env:
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+          HAS_API_KEY: ${{ secrets.CODEX_SECURITY_API_KEY != '' }}
+        run: |
+          if [[ "$IS_DRAFT" == true ]]; then
+            echo 'dry-run=true' >> "$GITHUB_OUTPUT"
+            echo 'Draft PR. This run checks scanner setup only and makes no model calls.' >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$HAS_API_KEY" != true ]]; then
+            echo 'dry-run=true' >> "$GITHUB_OUTPUT"
+            echo 'Set the CODEX_SECURITY_API_KEY repository secret to enable scans. This run checks setup only.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'dry-run=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Codex Security
+        uses: openai/codex-security@2e6d19b5bebe2a1181e33976a07bbd8ceedba197 # action-v0.12.1
+        with:
+          scope: diff
+          model: gpt-5.6-sol
+          effort: high
+          max-cost: '5'
+          fail-on-severity: none
+          dry-run: ${{ steps.mode.outputs.dry-run }}
+          verbose: 'false'
+        env:
+          OPENAI_API_KEY: ${{ steps.mode.outputs.dry-run == 'false' && secrets.CODEX_SECURITY_API_KEY || '' }}
+
+      - *verify-snapshot

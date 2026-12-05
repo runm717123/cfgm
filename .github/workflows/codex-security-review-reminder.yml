@@ -9,7 +9,9 @@ permissions: {}
 
 jobs:
   remind:
-    if: github.event.action != 'edited' || github.event.changes.base.ref.from
+    if: >-
+      github.event.pull_request.head.repo.full_name != github.repository &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
