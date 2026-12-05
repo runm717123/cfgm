@@ -4,29 +4,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
-
-func (m *Model) View() tea.View {
-	var content string
-	screenFits := m.screenFits()
-	if !screenFits {
-		style := lipgloss.NewStyle().Foreground(browseAccent).Background(browseBackground).
-			Width(max(1, m.Width)).Height(max(1, m.Height)).MaxHeight(max(1, m.Height))
-		content = style.Render(clipLines("Resize terminal to at least 28 × 10\nq quit · ctrl+c quit", m.Width))
-	} else {
-		content = m.browseView()
-	}
-	v := tea.NewView(content)
-	v.AltScreen = true
-	if screenFits && !m.OpeningConfig && (!m.EnvironmentOpen || m.HelpOpen || m.Dialog != "") {
-		v.MouseMode = tea.MouseModeCellMotion
-	}
-	return v
-}
-
-func (m *Model) screenFits() bool { return m.Width >= 28 && m.Height >= 10 }
 
 func visibleRows(count, selected, height int) (int, int) {
 	height = max(1, height)
@@ -45,23 +24,65 @@ func clipLines(text string, width int) string {
 	}
 	return strings.Join(lines, "\n")
 }
-func (m *Model) browseView() string {
-	if m.HelpOpen {
-		return m.helpView()
+func (m *Model) browseUpdate(key string) (tea.Model, tea.Cmd) {
+	switch key {
+	case "1":
+		m.Focus = 0
+	case "2":
+		m.Focus = 1
+	case "3":
+		m.Focus = 2
+	case "q":
+		m.Close()
+		return m, tea.Quit
+	case "e":
+		return m, m.edit()
+	case "r":
+		return m, m.startScan()
+	case "?":
+		m.Dialog = "Diagnostics\n" + strings.Join(m.Diagnostics, "\n")
+		if len(m.Diagnostics) == 0 {
+			m.Dialog = "No diagnostics."
+		}
+	case "/":
+		m.Searching = true
+		m.SearchMode = PathnameSearch
+		m.ResultIndex = 0
+		m.Search.SetValue("")
+		m.Search.SetWidth(max(1, m.searchInnerWidth()-28))
+		return m, tea.Batch(m.Search.Focus(), m.startSearch(false))
+	case "esc":
+		m.Search.SetValue("")
+	case "pgdown":
+		if m.Preview.More {
+			m.PageIndex++
+			m.Scroll = 0
+			return m, m.loadPreview()
+		}
+	case "pgup":
+		if m.PageIndex > 0 {
+			m.PageIndex--
+			m.Scroll = 0
+			return m, m.loadPreview()
+		}
+	case "tab", "l":
+		m.Focus = (m.Focus + 1) % 3
+	case "shift+tab", "h":
+		m.Focus = (m.Focus + 2) % 3
+	case "j", "down":
+		if m.Focus == 2 {
+			m.scrollBrowsePreview(1)
+			return m, nil
+		}
+		m.move(1)
+		return m, m.selectionChanged()
+	case "k", "up":
+		if m.Focus == 2 {
+			m.scrollBrowsePreview(-1)
+			return m, nil
+		}
+		m.move(-1)
+		return m, m.selectionChanged()
 	}
-	if m.OpeningConfig {
-		return m.modalView("Config Manager", []string{accent("Opening your config…"), muted("Returning from the editor reloads discovery.")}, "Ctrl+C quit")
-	}
-	if m.Dialog != "" {
-		body := m.dialogLines()
-		start := min(m.DialogScroll, max(0, len(body)-m.modalPageHeight()))
-		return m.modalView("Config Manager", body[start:min(len(body), start+m.modalPageHeight())], "Enter/Esc/q dismiss · j/k scroll · Ctrl+C quit")
-	}
-	if m.Searching {
-		return m.searchView()
-	}
-	if m.EnvironmentOpen {
-		return m.environmentView()
-	}
-	return m.browseLayout()
+	return m, nil
 }

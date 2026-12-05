@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"os"
-	"strings"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -111,127 +110,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.Search, inputCmd = m.Search.Update(msg)
 			return m, tea.Batch(inputCmd, m.loadPreview())
 		}
-	case tea.MouseMsg:
-		return m, m.mouseUpdate(msg)
-	case tea.KeyPressMsg:
-		key := msg.String()
-		if key == "ctrl+c" || (key == "q" && !m.screenFits()) {
-			m.Close()
-			return m, tea.Quit
-		}
-		if key == "ctrl+k" {
-			m.HelpOpen = !m.HelpOpen
-			m.HelpScroll = 0
-			return m, nil
-		}
-		if m.HelpOpen {
-			return m.helpUpdate(key)
-		}
-		if m.OpeningConfig {
-			return m, nil
-		}
-		if m.EnvironmentOpen && (m.Env.Form != nil || m.Env.Deleting != nil) {
-			return m.environmentUpdate(msg)
-		}
-		if key == "ctrl+o" {
-			m.Dialog = ""
-			m.DialogScroll = 0
-			return m, m.openConfig()
-		}
-		if m.Dialog != "" {
-			if key == "j" || key == "down" {
-				m.scrollDialog(1)
-				return m, nil
-			}
-			if key == "k" || key == "up" {
-				m.scrollDialog(-1)
-				return m, nil
-			}
-			if key == "esc" || key == "q" || key == "enter" {
-				m.Dialog = ""
-				m.DialogScroll = 0
-			}
-			return m, nil
-		}
-		if m.Searching {
-			return m.searchUpdate(msg)
-		}
-		if key == "ctrl+t" {
-			m.EnvironmentOpen = !m.EnvironmentOpen
-			if m.EnvironmentOpen && m.Environment == nil {
-				m.Dialog = "Environment variable management is available on Linux AMD64."
-			}
-			return m, nil
-		}
-		if m.EnvironmentOpen {
-			return m.environmentUpdate(msg)
-		}
-		switch key {
-		case "1":
-			m.Focus = 0
-		case "2":
-			m.Focus = 1
-		case "3":
-			m.Focus = 2
-		case "q":
-			m.Close()
-			return m, tea.Quit
-		case "e":
-			return m, m.edit()
-		case "r":
-			return m, m.startScan()
-		case "?":
-			m.Dialog = "Diagnostics\n" + strings.Join(m.Diagnostics, "\n")
-			if len(m.Diagnostics) == 0 {
-				m.Dialog = "No diagnostics."
-			}
-		case "/":
-			m.Searching = true
-			m.SearchMode = PathnameSearch
-			m.ResultIndex = 0
-			m.Search.SetValue("")
-			m.Search.SetWidth(max(1, m.searchInnerWidth()-28))
-			return m, tea.Batch(m.Search.Focus(), m.startSearch(false))
-		case "esc":
-			m.Search.SetValue("")
-		case "pgdown":
-			if m.Preview.More {
-				m.PageIndex++
-				m.Scroll = 0
-				return m, m.loadPreview()
-			}
-		case "pgup":
-			if m.PageIndex > 0 {
-				m.PageIndex--
-				m.Scroll = 0
-				return m, m.loadPreview()
-			}
-		case "tab", "l":
-			m.Focus = (m.Focus + 1) % 3
-		case "shift+tab", "h":
-			m.Focus = (m.Focus + 2) % 3
-		case "j", "down":
-			if m.Focus == 2 {
-				m.scrollBrowsePreview(1)
-				return m, nil
-			}
-			m.move(1)
-			return m, m.selectionChanged()
-		case "k", "up":
-			if m.Focus == 2 {
-				m.scrollBrowsePreview(-1)
-				return m, nil
-			}
-			m.move(-1)
-			return m, m.selectionChanged()
-		}
 	default:
-		if m.EnvironmentOpen {
-			return m.environmentUpdate(msg)
-		}
-		if m.Searching {
-			return m.searchUpdate(msg)
-		}
+		return m.routeInput(msg)
 	}
 	return m, nil
 }

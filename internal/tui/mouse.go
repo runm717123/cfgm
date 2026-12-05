@@ -6,38 +6,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-func (m *Model) mouseUpdate(msg tea.MouseMsg) tea.Cmd {
-	if !m.screenFits() || m.OpeningConfig {
-		return nil
-	}
-	if m.EnvironmentOpen && !m.HelpOpen && m.Dialog == "" {
-		return nil
-	}
-	mouse := msg.Mouse()
-	point := image.Pt(mouse.X, mouse.Y)
-	if !point.In(image.Rect(0, 0, m.Width, m.Height)) {
-		return nil
-	}
-	switch msg.(type) {
-	case tea.MouseClickMsg:
-		if mouse.Button != tea.MouseLeft || m.HelpOpen || m.Dialog != "" {
-			return nil
-		}
-		if m.Searching {
-			return m.clickSearch(point)
-		}
-		return m.clickBrowse(point)
-	case tea.MouseWheelMsg:
-		switch mouse.Button {
-		case tea.MouseWheelUp:
-			return m.scrollMouse(point, -1)
-		case tea.MouseWheelDown:
-			return m.scrollMouse(point, 1)
-		}
-	}
-	return nil
-}
-
 func (m *Model) clickBrowse(point image.Point) tea.Cmd {
 	layout := m.browseGeometry(m.browseWidths())
 	x := point.X - browsePaddingX
@@ -117,22 +85,15 @@ func (m *Model) clickSearch(point image.Point) tea.Cmd {
 	return nil
 }
 
-func (m *Model) scrollMouse(point image.Point, delta int) tea.Cmd {
-	if m.HelpOpen {
-		m.scrollHelp(delta)
-		return nil
+func (m *Model) scrollSearch(point image.Point, delta int) tea.Cmd {
+	layout := m.searchGeometry(m.searchInnerWidth())
+	if point.In(layout.results) {
+		return m.selectSearchResult(m.ResultIndex + delta)
 	}
-	if m.Dialog != "" {
-		m.scrollDialog(delta)
-		return nil
-	}
-	if m.Searching {
-		layout := m.searchGeometry(m.searchInnerWidth())
-		if point.In(layout.results) {
-			return m.selectSearchResult(m.ResultIndex + delta)
-		}
-		return nil
-	}
+	return nil
+}
+
+func (m *Model) scrollBrowse(point image.Point, delta int) tea.Cmd {
 	layout := m.browseGeometry(m.browseWidths())
 	switch {
 	case point.In(layout.panels[0]):
