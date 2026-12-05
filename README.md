@@ -159,27 +159,36 @@ Run cfgm as your normal user. Configuration-file browsing needs no initial confi
 ## First steps
 
 1. Launch `cfgm` and browse the applications and files it discovers.
-2. Select a file to preview it. Click a panel or press `Tab` to move between panels.
+2. Move through the configuration tree to preview a file. The selected app expands to show its files, and the preview shows the selected file's path. Press `1` to focus the tree or `2` to focus the preview.
 3. Press `/` to search. Press `Tab` in search to switch between **Pathname** and **Content**.
 4. Press `e` while browsing to open a file in your editor.
 5. Press `Ctrl+K` at any time to see the full shortcut list.
 
-Choose your editor before launching cfgm:
+### Choose your editor
+
+When you press `e`, cfgm uses the first nonempty value of `VISUAL` or `EDITOR`, in that order. It falls back to `vi`. `EDITOR` is your general-purpose editor setting, and `VISUAL` is the preference for full-screen editing. For example, with `VISUAL=nvim` and `EDITOR=code`, cfgm opens Neovim.
+
+To use VS Code, set `VISUAL=code` before launching cfgm.
 
 ```sh
-export VISUAL=nvim
+export VISUAL=code
 cfgm
 ```
 
-cfgm checks `VISUAL` first, then `EDITOR`, and falls back to `vi`. Set either variable to an executable name or path, such as `nvim` or `/usr/bin/vim`. Embedded shell commands and flags are not supported.
+Use a single executable name or path, such as `code` or `/usr/bin/vim`. Shell commands with flags are unsupported.
+
+To change the editor while cfgm is open, press `Ctrl+T`, select **Session**, and edit or add `VISUAL`. Use **User** to save the preference for new shells with shell integration.
 
 ## Keyboard shortcuts
 
 | Action | Keys |
 |---|---|
-| Next / previous panel | `Tab` or `l` / `Shift+Tab` or `h` |
+| Focus the configuration tree or preview | `1` or `2` |
+| Switch between the configuration tree and the preview | `Tab` or `Shift+Tab` |
 | Switch Configurations / Environment Variables | `Ctrl+T` while browsing |
-| Select an application or file; scroll preview | `j` / `k` or arrow keys |
+| Move through the tree or scroll the focused preview | `j` / `k` or `↓` / `↑` |
+| Move to the parent app, or to the previous app when already on an app row | `h` or `←` in the tree |
+| Jump to the next app | `l` or `→` in the tree |
 | Search paths or contents | `/` |
 | Switch search mode | `Tab` while searching |
 | Open a search result in browsing | `Enter` |
@@ -192,12 +201,14 @@ cfgm checks `VISUAL` first, then `EDITOR`, and falls back to `vi`. Set either va
 | Cancel or return | `Esc` |
 | Quit | `q` while browsing; `Ctrl+C` from any screen |
 
-Narrow terminals show one focused panel at a time. Help can be opened while searching, preserving your current input.
+Apps stay expanded as you move between them. The tree scrolls as needed to keep the cursor visible. You can choose to keep only the selected app open in your personal settings. [Customize the configuration tree](docs/automatic-discovery.md#customize-the-configuration-tree)
+
+Narrow terminals show one pane at a time. Help can be opened while searching, preserving your current input.
 
 ## Mouse controls
 
-- Click an application or file to select it and update the preview. In a narrow terminal, click **Apps**, **Files**, or **Preview** above the panel to switch panels.
-- Use the wheel over Applications or Files to move the selection, or over Preview to scroll the file. The wheel also scrolls the shortcut list and long dialogs.
+- Click an application to expand it or click a file to update the preview. In a narrow terminal, click **Tree** or **Preview** above the pane to switch views.
+- Use the wheel over the tree to move the selection, or over the preview to scroll the file. The wheel also scrolls the shortcut list and long dialogs.
 - Click a shortcut in the browse footer to run it. In search, click **Pathname** or **Content** to change modes, then click a result or use the wheel over the results to update the preview. Press `Enter` to return to browsing with that file selected.
 
 ## Environment variables
@@ -210,6 +221,8 @@ Press `Ctrl+T` to switch to **Environment Variables**. The three panels show sco
 - **User** contains persistent variables managed by cfgm in `~/.config/cfgm/environment.json` (or `$XDG_CONFIG_HOME/cfgm/environment.json`). Shell integration loads them into new shells. Saving a user variable does not immediately change an already-running shell's session value.
 - **System** shows `/etc/environment` assignments read-only, without shell expansion. It does not aggregate every system or shell startup file.
 - **All variables** shows each scope's entries separately. An inherited session value can also appear in User or System; cfgm does not infer its origin or merge equal names.
+
+See [Choose your editor](#choose-your-editor) for how cfgm uses `VISUAL` and `EDITOR` when you press `e`.
 
 Use `/` for a case-insensitive, literal name filter, `Enter` to apply it, and `Esc` to clear it. Use `a` to add, `e` to edit, `d` to request deletion, `y` to confirm deletion, and `c` to copy a value. Copy uses the terminal's OSC 52 clipboard support. Press `r` to reload User and System while retaining session edits.
 
@@ -265,7 +278,8 @@ Previews refresh after editor saves and external changes to the selected file. U
 ## Troubleshooting
 
 - **`cfgm: command not found`:** Check that `$HOME/.local/bin/cfgm` exists and `~/.local/bin` is on your `PATH`. Open a new terminal after updating your shell configuration.
-- **The editor does not open:** Set `VISUAL` or `EDITOR` to an installed executable and check its availability with `command -v`, for example `command -v nvim`.
+- **The wrong editor opens:** Check `VISUAL` in the **Session** scope. A nonempty `VISUAL` takes priority over `EDITOR`. [Choose your editor](#choose-your-editor)
+- **The editor does not open:** Check that the selected executable is installed and available on `PATH` by running a command such as `command -v code`.
 - **A configuration is missing:** Press `?` for diagnostics and `r` to rescan. Add its directory or register its exact path through `Ctrl+O`.
 - **The scan reports a problem:** Press `?` to see the affected paths and reasons. See the [discovery guide](docs/automatic-discovery.md#scan-limits-and-incomplete-results) for scan limits and what to do when a file is outside the scan scope.
 - **The binary will not run:** Confirm you are using Linux, `uname -m` reports `x86_64`, and you downloaded the AMD64 archive. Linux ARM64, macOS, and Windows are not ready yet.

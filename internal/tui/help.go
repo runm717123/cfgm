@@ -8,14 +8,15 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-const shortcutHelp = `Navigation
-1 / 2 / 3  Focus Applications / Files / Preview
-Tab / h / l  Switch panel
-Shift+Tab  Previous panel
+const shortcutHelp = `Configuration browser
+1 / 2  Focus the tree / preview
+Tab / Shift+Tab  Switch between tree and preview
 Ctrl+T  Switch Configurations / Environment Variables
-j / k / ↑ / ↓  Move selection / scroll preview
+j / k / ↑ / ↓  Move through the tree or scroll preview
+h / ←  Move to the parent app, then the previous app
+l / →  Jump to the next app in the tree
 PgDn / PgUp  Preview page
-Click  Focus a panel or select a row
+Click  Focus a pane or select a tree row
 Mouse wheel  Move selection or scroll preview
 
 Actions
@@ -33,6 +34,7 @@ Ctrl+C  Quit from any screen
 
 Environment Variables
 1 / 2 / 3  Focus Scopes / Variables / Details
+Tab / l, Shift+Tab / h  Next / previous panel
 /  Filter variable names (case-insensitive literal)
 Enter / Esc  Apply / clear name filter
 a / e / d  Add / edit / delete variable

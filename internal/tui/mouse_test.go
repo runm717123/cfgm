@@ -48,23 +48,22 @@ func TestMouseSelectsVisibleApplicationAndFile(t *testing.T) {
 		}
 		m.Apps = append(m.Apps, app)
 	}
-	m.Width, m.Height = 140, 16
+	m.Width, m.Height = 140, 19
 	m.AppIndex, m.FileIndex = 7, 5
 	if m.View().MouseMode != tea.MouseModeCellMotion {
 		t.Fatal("terminal mouse reporting is disabled")
 	}
 	m.Scroll, m.PageIndex = 3, 1
-	if cmd := mouseClick(m, mouseTarget(t, m, "app-5")); cmd == nil || m.AppIndex != 5 || m.FileIndex != 0 || m.Focus != 0 || m.Scroll != 0 || m.PageIndex != 0 {
+	if cmd := mouseClick(m, mouseTarget(t, m, "▸ app-5")); cmd == nil || m.AppIndex != 5 || m.FileIndex != 0 || m.Focus != browseTreeFocus || m.Scroll != 0 || m.PageIndex != 0 {
 		t.Fatalf("application click selected %v in panel %d, page %d, row %d", m.Selected(), m.Focus, m.PageIndex, m.Scroll)
 	}
-	m.FileIndex = 5
 	file := m.Apps[5].Files[4]
 	if err := os.WriteFile(file.Path, []byte("selected_by_mouse = true\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	oldSelection := m.Selection
-	if cmd := mouseClick(m, mouseTarget(t, m, "~/app-5-config-4.toml")); cmd == nil || m.Selected().Path != file.Path || m.Focus != 1 || m.Selection == oldSelection {
-		t.Fatalf("path row click selected %v in panel %d", m.Selected(), m.Focus)
+	if cmd := mouseClick(m, mouseTarget(t, m, "app-5-config-4.toml")); cmd == nil || m.Selected().Path != file.Path || m.Focus != browseTreeFocus || m.Selection == oldSelection {
+		t.Fatalf("file row click selected %v in pane %d", m.Selected(), m.Focus)
 	}
 	if cmd := m.loadPreview(); cmd != nil {
 		m.Update(cmd())
@@ -72,12 +71,13 @@ func TestMouseSelectsVisibleApplicationAndFile(t *testing.T) {
 	if !strings.Contains(m.Preview.Plain, "selected_by_mouse") {
 		t.Fatal("preview did not load the clicked file", m.Preview)
 	}
-	if cmd := mouseClick(m, mouseTarget(t, m, "› app-5 ")); cmd != nil || m.Selected().Path != file.Path || m.Focus != 0 {
-		t.Fatal("clicking the selected application should focus its panel and retain the file")
+	if cmd := mouseClick(m, mouseTarget(t, m, "▾ app-5 ")); cmd != nil || m.Selected().Path != file.Path || m.Focus != browseTreeFocus {
+		t.Fatal("clicking the selected application should preserve its file preview")
 	}
-	mouseWheel(m, mouseTarget(t, m, "2 Files"), tea.MouseWheelDown)
-	if m.FileIndex != 5 || m.Focus != 0 {
-		t.Fatal("file wheel did not move selection while preserving keyboard focus")
+	mouseClick(m, mouseTarget(t, m, "Preview"))
+	mouseWheel(m, mouseTarget(t, m, "▾ app-5"), tea.MouseWheelDown)
+	if m.FileIndex != 0 || m.Focus != browsePreviewFocus {
+		t.Fatal("tree wheel did not move to the first file while preserving preview focus")
 	}
 }
 
@@ -89,13 +89,13 @@ func TestMouseFocusAndFooterInNarrowBrowse(t *testing.T) {
 	for _, step := range []struct {
 		label string
 		focus int
-	}{{"2 Files", 1}, {"3 Preview", 2}, {"1 Apps", 0}} {
+	}{{"2 Preview", browsePreviewFocus}, {"1 Tree", browseTreeFocus}} {
 		mouseClick(m, mouseTarget(t, m, step.label))
 		if m.Focus != step.focus || m.FileIndex != 1 {
 			t.Fatalf("%s selected panel %d and file %d", step.label, m.Focus, m.FileIndex)
 		}
 	}
-	search := mouseTarget(t, m, "/ search")
+	search := mouseTarget(t, m, "/ Search")
 	m.Update(tea.MouseReleaseMsg{X: search.X, Y: search.Y, Button: tea.MouseLeft})
 	m.Update(tea.MouseClickMsg{X: search.X, Y: search.Y, Button: tea.MouseRight})
 	if m.Searching {

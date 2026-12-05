@@ -106,7 +106,7 @@ func (m *Model) applyScan(msg scanMsg) tea.Cmd {
 	}
 	m.Diagnostics = append([]string(nil), msg.Update.Diagnostics...)
 	if msg.Update.Catalog != nil {
-		m.Catalog = msg.Update.Catalog
+		m.setCatalog(msg.Update.Catalog)
 	}
 	var commands []tea.Cmd
 	next := m.Selected()

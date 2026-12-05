@@ -202,7 +202,8 @@ func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			for a, app := range m.Apps {
 				for f, file := range app.Files {
 					if file.AppID == result.File.AppID && file.Path == result.File.Path {
-						m.AppIndex, m.FileIndex, m.Focus = a, f, 1
+						m.setTreeSelection(treeRow{app: a, file: f})
+						m.Focus = browseTreeFocus
 						m.leaveSearch()
 						return m, m.selectionChanged()
 					}

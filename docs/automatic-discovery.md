@@ -103,7 +103,18 @@ ${XDG_CONFIG_HOME}/cfgm/config.yml
 
 The default location is `~/.config/cfgm/config.yml`.
 
-A missing file means no personal overrides. The default scanner still runs. A personal file may contain `discovery`, `applications`, or both. Remove `max_depth`, `scan_home_hidden_files`, and `scan_home_hidden_directories` from older personal files; these options are no longer supported. Returning from the Ctrl+O editor starts a new scan; `r` can also reload external changes.
+A missing file means no personal overrides. The default scanner still runs. A personal file can contain any combination of `discovery`, `applications`, and `browse`. Remove `max_depth`, `scan_home_hidden_files`, and `scan_home_hidden_directories` from older personal files; these options are no longer supported. Returning from the Ctrl+O editor reloads settings and starts a new scan. Press `r` to reload external changes.
+
+### Customize the configuration tree
+
+Apps stay expanded as you move between them during a cfgm session. To collapse the previous app when you select another, uncomment both lines in a new settings file or add the setting to your existing file.
+
+```yaml
+# browse:
+#   keep_apps_expanded: false
+```
+
+If your file already has a `browse` section, add `keep_apps_expanded: false` under it. Use `true` or remove the setting to restore the default.
 
 ### Customize scanning
 
