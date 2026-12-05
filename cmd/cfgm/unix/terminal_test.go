@@ -11,6 +11,16 @@ import (
 	"cfgm/internal/platform"
 )
 
+func TestTerminalRunnerDrainsOutputBeforeExit(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("native PTY integration requires Python 3")
+	}
+	if out, err := exec.Command(python, "-B", "testdata/terminal_io_test.py").CombinedOutput(); err != nil {
+		t.Fatalf("terminal runner: %v\n%s", err, out)
+	}
+}
+
 func runTerminalScenario(t *testing.T, scenario string) {
 	t.Helper()
 	python, err := exec.LookPath("python3")
@@ -58,7 +68,7 @@ printf 'applications: []\n# saved by config editor\n' > "$1"
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := exec.Command(python, "testdata/terminal.py", binary, home, editor, scenario, roots.Catalog)
+	c := exec.Command(python, "-B", "testdata/terminal.py", binary, home, editor, scenario, roots.Catalog)
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("PTY scenario %s: %v\n%s", scenario, err, out)
 	} else {

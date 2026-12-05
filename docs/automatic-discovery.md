@@ -95,7 +95,7 @@ A file may have several discovery sources. It is shown once per application, wit
 
 ## Your configuration
 
-**Ctrl+O** creates or opens your personal cfgm configuration with your chosen editor. Its location is shown in the catalog screen:
+**Ctrl+O** creates or opens your personal cfgm configuration with your chosen editor. The file is located at:
 
 ```text
 ${XDG_CONFIG_HOME}/cfgm/config.yml
@@ -103,7 +103,18 @@ ${XDG_CONFIG_HOME}/cfgm/config.yml
 
 The default location is `~/.config/cfgm/config.yml`.
 
-A missing file means no personal overrides. The default scanner still runs. A personal file may contain `discovery`, `applications`, or both. Remove `max_depth`, `scan_home_hidden_files`, and `scan_home_hidden_directories` from older personal files; these options are no longer supported. Ctrl+O and in-app saves start a new scan after saving/returning; `r` can also reload external changes. Save or cancel a form before opening the file externally.
+A missing file means no personal overrides. The default scanner still runs. A personal file can contain any combination of `discovery`, `applications`, and `browse`. Remove `max_depth`, `scan_home_hidden_files`, and `scan_home_hidden_directories` from older personal files; these options are no longer supported. Returning from the Ctrl+O editor reloads settings and starts a new scan. Press `r` to reload external changes.
+
+### Customize the configuration tree
+
+Apps stay expanded as you move between them during a cfgm session. To collapse the previous app when you select another, uncomment both lines in a new settings file or add the setting to your existing file.
+
+```yaml
+# browse:
+#   keep_apps_expanded: false
+```
+
+If your file already has a `browse` section, add `keep_apps_expanded: false` under it. Use `true` or remove the setting to restore the default.
 
 ### Customize scanning
 
@@ -159,7 +170,7 @@ applications:
 - `directories` declares ownership and adds a configuration directory to scan using the normal filters and limits.
 - `platform_paths.linux` and `platform_directories.linux` select Linux-specific lists inside an application entry.
 
-Duplicate IDs inside the personal file are invalid. Matching an ID between the base and personal files is how an override works. Malformed entries are reported while valid entries remain usable. Invalid discovery settings fall back to the base scanning settings. In-app catalog edits preserve discovery settings and unrelated/malformed records.
+Duplicate IDs inside the personal file are invalid. Matching an ID between the base and personal files is how an override works. Malformed entries are reported while valid entries remain usable. Invalid discovery settings fall back to the base scanning settings.
 
 ## Paths and environment variables
 
@@ -173,6 +184,8 @@ Scanning stops at **three directory levels below each root**. This is fixed beha
 
 Scanning also has an existing budget of **50,000 examined entries per root**. An entry is a file, directory, or link, including entries excluded from deeper traversal. Folder reads are batched rather than loading an entire large directory at once. Overlapping candidate directories are visited once, with more specific roots processed first.
 
-Depth limits, entry limits, cancellation, inaccessible directories, and directory-link cycles produce an explicit **Scan incomplete** status. Press **?** for affected paths and reasons, then press **r** to rescan after any changes. A completed scan is not a promise that every file is configuration or that every configuration on the machine was found. Files outside configured roots/rules require an additional directory, filter, or explicit registration.
+When the scan finishes normally, the status shows how many configurations it found. Folders below the three-level boundary are outside the scan scope. Add a directory as a scan root or register a file explicitly to include deeper configurations.
+
+If the scan hits the entry budget, is cancelled, encounters an unreadable folder, or skips a directory link loop, the status shows the reason alongside the result count. Press **?** for the affected paths and reasons, then press **r** to rescan after any changes.
 
 Browsing stays responsive during scans. The selected file's preview refreshes as it changes; rescan to find newly created files and applications.

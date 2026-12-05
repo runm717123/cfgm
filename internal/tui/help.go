@@ -8,19 +8,22 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-const shortcutHelp = `Navigation
-1 / 2 / 3  Focus Applications / Files / Preview
-Tab / h / l  Switch panel
-Shift+Tab  Previous panel
-j / k / ↑ / ↓  Move selection / scroll preview
+const shortcutHelp = `Configuration browser
+1 / 2  Focus the tree / preview
+Tab / Shift+Tab  Switch between tree and preview
+Ctrl+T  Switch Configurations / Environment Variables
+j / k / ↑ / ↓  Move through the tree or scroll preview
+h / ←  Move to the parent app, then the previous app
+l / →  Jump to the next app in the tree
 PgDn / PgUp  Preview page
+Click  Focus a pane or select a tree row
+Mouse wheel  Move selection or scroll preview
 
 Actions
 /  Search
 e  Edit configuration
 r  Rescan configurations
-c  Open catalog
-Ctrl+O  Open app configuration
+Ctrl+O  Open cfgm configuration
 
 General
 ?  Scan details
@@ -29,23 +32,35 @@ Esc / q / Enter  Close dialog
 q  Quit browsing
 Ctrl+C  Quit from any screen
 
+Environment Variables
+1 / 2 / 3  Focus Scopes / Variables / Details
+Tab / l, Shift+Tab / h  Next / previous panel
+/  Filter variable names (case-insensitive literal)
+Enter / Esc  Apply / clear name filter
+a / e / d  Add / edit / delete variable
+c  Copy value through terminal clipboard (OSC 52)
+r  Reload stored variables; retain session edits
+j / k / PgDn / PgUp  Scroll details
+System  Read-only /etc/environment assignments
+
+Environment form
+Tab / Shift+Tab  Next / previous field
+Left / Right / Space  Select Session / User scope
+Ctrl+S  Save variable
+Enter  Newline in Value; save in other fields
+Esc  Cancel without saving
+y / Esc  Confirm / cancel deletion
+
 Search
 Tab / Shift+Tab  Switch Pathname / Content
 Up / Down  Select a result and update its preview
+Click  Switch search mode or select a result
 Enter  Open the selected search result in browsing
 Ctrl+E  Edit the selected search result
 Esc  Return to browsing
 Regex examples: \bword\b whole word, (?i)word ignore case
 
-Catalog
-a  Add a registration
-e  Edit the selected registration
-d  Remove the selected registration after confirmation
-j / Down, k / Up  Select a registration
-Esc / q  Return to browsing
-
 Dialogs
-y  Confirm the displayed removal
 Enter / Esc / q  Dismiss or cancel
 j / Down, k / Up  Scroll a long message
 
@@ -58,27 +73,14 @@ Enter / Esc / q  Close shortcuts
 Text input
 Ctrl+A / Home, End  Start/end of input
 Left / Right, Ctrl+F  Move the cursor
-Ctrl+B  Move left in search (select built-in in forms)
+Ctrl+B  Move left
 Alt+Left / Ctrl+Left / Alt+B  Previous word
 Alt+Right / Ctrl+Right / Alt+F  Next word
 Alt+Backspace / Ctrl+W / Ctrl+Backspace  Delete previous word
 Alt+Delete / Alt+D / Ctrl+Delete  Delete next word
 Ctrl+U  Delete text before the cursor
 Backspace / Shift+Backspace / Ctrl+H  Delete previous character
-Delete  Delete next character (Ctrl+D also works in search)
-
-Catalog form
-Tab / Enter, Shift+Tab  Next/previous field
-Ctrl+B  Select a built-in application or custom ID
-Ctrl+N  Add a path field
-Ctrl+R  Toggle replace_paths (false extends defaults)
-Ctrl+D  Toggle enabled (false disables discovery)
-Esc  Cancel the draft
-Printable characters  Type text, including h/l/j/k/q
-Ctrl+A / Home, Ctrl+E / End  Move to start/end of input
-Left / Right  Move the input cursor
-Backspace / Delete  Delete input text
-Ctrl+S  Save the registration`
+Delete / Ctrl+D  Delete next character`
 
 func (m *Model) helpLines() []string {
 	width := max(1, m.modalWidth()-6)
@@ -122,22 +124,27 @@ func (m *Model) helpView() string {
 	return m.modalView("Keyboard shortcuts", visible, footer)
 }
 func (m *Model) helpUpdate(key string) (tea.Model, tea.Cmd) {
-	last := max(0, len(m.helpLines())-m.modalPageHeight())
 	switch key {
 	case "esc", "q", "enter":
 		m.HelpOpen = false
 	case "j", "down":
-		m.HelpScroll = min(last, m.HelpScroll+1)
+		m.scrollHelp(1)
 	case "k", "up":
-		m.HelpScroll = max(0, m.HelpScroll-1)
+		m.scrollHelp(-1)
 	case "pgdown":
-		m.HelpScroll = min(last, m.HelpScroll+m.modalPageHeight())
+		m.scrollHelp(m.modalPageHeight())
 	case "pgup":
-		m.HelpScroll = max(0, m.HelpScroll-m.modalPageHeight())
+		m.scrollHelp(-m.modalPageHeight())
 	case "home":
 		m.HelpScroll = 0
 	case "end":
-		m.HelpScroll = last
+		m.HelpScroll = m.lastHelpRow()
 	}
 	return m, nil
 }
+
+func (m *Model) scrollHelp(delta int) {
+	m.HelpScroll = min(m.lastHelpRow(), max(0, m.HelpScroll+delta))
+}
+
+func (m *Model) lastHelpRow() int { return max(0, len(m.helpLines())-m.modalPageHeight()) }

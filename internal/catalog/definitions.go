@@ -45,17 +45,6 @@ func readBuiltinEntries() []Entry {
 	}
 	return document.Applications
 }
-func BuiltinName(id string) string {
-	for _, entry := range builtinEntries {
-		if entry.ID == id {
-			if entry.Name != "" {
-				return entry.Name
-			}
-			return entry.ID
-		}
-	}
-	return ""
-}
 func BuiltinIDs() []string {
 	var ids []string
 	for _, entry := range builtinEntries {

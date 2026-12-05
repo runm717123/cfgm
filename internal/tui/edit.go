@@ -18,7 +18,25 @@ type watchMsg struct {
 }
 
 func (m *Model) EditorCommand() *exec.Cmd {
-	return files.EditorCommand(platform.Editor(m.Getenv), m.currentFile().Path)
+	return m.editorCommandForPath(m.currentFile().Path)
+}
+
+func (m *Model) editorCommandForPath(path string) *exec.Cmd {
+	editor := platform.Editor(m.editorGetenv)
+	command := files.EditorCommand(editor, path)
+	if m.Environment != nil {
+		command.Env = m.Environment.Environ()
+	}
+	return command
+}
+
+func (m *Model) editorGetenv(name string) string {
+	if m.Environment != nil {
+		if value, changed := m.Environment.SessionOverride(name); changed {
+			return value
+		}
+	}
+	return m.Getenv(name)
 }
 func (m *Model) edit() tea.Cmd {
 	if m.currentFile().Path == "" {

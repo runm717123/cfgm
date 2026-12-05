@@ -105,9 +105,8 @@ func (m *Model) applyScan(msg scanMsg) tea.Cmd {
 		}
 	}
 	m.Diagnostics = append([]string(nil), msg.Update.Diagnostics...)
-	if msg.Update.Catalog != nil && m.Form == nil && !m.Saving {
-		m.Catalog = msg.Update.Catalog
-		m.CatalogIndex = min(m.CatalogIndex, max(0, len(m.Catalog.Entries)-1))
+	if msg.Update.Catalog != nil {
+		m.setCatalog(msg.Update.Catalog)
 	}
 	var commands []tea.Cmd
 	next := m.Selected()
@@ -169,8 +168,29 @@ func (m *Model) scanStatus() string {
 	if m.Scanning {
 		return fmt.Sprintf("Scanning %s · %d configurations · %d entries checked", m.ScanProgress.Directory, m.ScanProgress.Files, m.ScanProgress.Entries)
 	}
-	if m.ScanProgress.Incomplete {
-		return fmt.Sprintf("Scan incomplete · %d configurations · ? details · r rescan", m.ScanProgress.Files)
+	progress := m.ScanProgress
+	if progress.StartFailed {
+		return "Couldn’t start scan · ? details"
 	}
-	return fmt.Sprintf("Scan complete · %d configurations · r rescan", m.ScanProgress.Files)
+	count := fmt.Sprintf("%d configurations found", progress.Files)
+	if progress.Files == 1 {
+		count = "1 configuration found"
+	}
+	var reason string
+	switch {
+	case progress.Cancelled:
+		reason = "Scan cancelled"
+	case progress.UnreadableFolders == 1:
+		reason = "Couldn’t read 1 folder"
+	case progress.UnreadableFolders > 1:
+		reason = fmt.Sprintf("Couldn’t read %d folders", progress.UnreadableFolders)
+	case progress.EntryLimitReached:
+		reason = "Scan reached the entry limit"
+	case progress.DirectoryLinkCycle:
+		reason = "Skipped a directory link loop"
+	}
+	if reason != "" {
+		return fmt.Sprintf("%s · %s · ? details", reason, count)
+	}
+	return count
 }

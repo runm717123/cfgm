@@ -8,35 +8,15 @@ import (
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
-
-	"cfgm/internal/catalog"
 )
 
 func TestThemedScreensFitTerminalAndPaintBackground(t *testing.T) {
 	screens := map[string]func(*Model){
-		"shortcuts":     func(m *Model) { m.HelpOpen = true },
-		"empty catalog": func(m *Model) { m.CatalogOpen = true },
-		"catalog": func(m *Model) {
-			m.CatalogOpen = true
-			for i := range 30 {
-				m.Catalog.Entries = append(m.Catalog.Entries, catalog.Entry{ID: fmt.Sprintf("app-%d", i), Name: "配置", Paths: []string{strings.Repeat("/path", 30)}})
-			}
-			m.CatalogIndex = 29
-		},
-		"add form": func(m *Model) { m.CatalogOpen = true; m.Form = newForm(nil) },
-		"edit form": func(m *Model) {
-			m.CatalogOpen = true
-			m.Form = newForm(&catalog.Entry{ID: "fixture", Paths: []string{"/example"}})
-		},
-		"diagnostics": func(m *Model) { m.Dialog = "Diagnostics\n" + strings.Repeat("Long 配置 diagnostic ", 100) },
-		"confirmation": func(m *Model) {
-			m.Dialog = "Remove catalog registration fixture?"
-			m.confirm = func() tea.Cmd { return nil }
-		},
+		"shortcuts":      func(m *Model) { m.HelpOpen = true },
+		"diagnostics":    func(m *Model) { m.Dialog = "Diagnostics\n" + strings.Repeat("Long 配置 diagnostic ", 100) },
 		"error":          func(m *Model) { m.Dialog = "Editor failed: set VISUAL or EDITOR." },
-		"saved":          func(m *Model) { m.Dialog = "Catalog saved. Refreshing discovery." },
-		"saving":         func(m *Model) { m.Saving = true },
-		"opening config": func(m *Model) { m.OpeningCatalog = true },
+		"reloaded":       func(m *Model) { m.Dialog = "Configuration closed. Refreshing discovery." },
+		"opening config": func(m *Model) { m.OpeningConfig = true },
 		"search":         func(m *Model) { m.Searching = true },
 	}
 	for name, setup := range screens {
@@ -69,7 +49,7 @@ func TestShortcutDialogGroupsKeysAndCentersCard(t *testing.T) {
 	m := browseFixture()
 	m.Width, m.Height, m.HelpOpen = 120, 40, true
 	view := ansi.Strip(m.View().Content)
-	for _, text := range []string{"Keyboard shortcuts", "Navigation", "Actions", "General", "Switch panel", "Ctrl+O", "Esc / q / Ctrl+K close"} {
+	for _, text := range []string{"Keyboard shortcuts", "Configuration browser", "Actions", "General", "Switch between tree and preview", "Ctrl+O", "Esc / q / Ctrl+K close"} {
 		if !strings.Contains(view, text) {
 			t.Fatalf("missing %q in dialog:\n%s", text, view)
 		}
@@ -93,20 +73,6 @@ func TestWrappedDialogScrollsToFinalLine(t *testing.T) {
 	}
 	if !strings.Contains(ansi.Strip(m.View().Content), "tail-marker") {
 		t.Fatal("cannot reach final wrapped diagnostic")
-	}
-}
-
-func TestFormKeepsFocusedAddedPathVisible(t *testing.T) {
-	m := browseFixture()
-	m.Width, m.Height, m.CatalogOpen = 35, 12, true
-	m.Form = newForm(nil)
-	for range 20 {
-		m.Update(tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl})
-	}
-	m.Form.Fields[m.Form.Focus].SetValue("last-path")
-	view := ansi.Strip(m.View().Content)
-	if !strings.Contains(view, "Path 21:") || !strings.Contains(view, "last-path") || !strings.Contains(view, "Ctrl+S save") {
-		t.Fatal(view)
 	}
 }
 

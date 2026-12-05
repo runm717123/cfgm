@@ -1,4 +1,4 @@
-// Package catalog owns application identities and lossless YAML record edits.
+// Package catalog loads application identities and personal settings.
 package catalog
 
 import (
@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"strings"
 	"unicode"
 
@@ -17,13 +18,20 @@ import (
 
 type Document struct {
 	Path        string
-	Node        yaml.Node
 	Entries     []Entry
 	Diagnostics []string
 	Err         error
-	Raw         []byte
 	Missing     bool
 	Discovery   *DiscoverySettings
+	browse      browseSettings
+}
+
+type browseSettings struct {
+	KeepAppsExpanded *bool `yaml:"keep_apps_expanded"`
+}
+
+func (d *Document) KeepAppsExpanded() bool {
+	return d == nil || d.browse.KeepAppsExpanded == nil || *d.browse.KeepAppsExpanded
 }
 
 func Load(path string) *Document {
@@ -37,9 +45,10 @@ func Load(path string) *Document {
 	return parse(path, raw)
 }
 func parse(path string, raw []byte) *Document {
-	d := &Document{Path: path, Raw: raw}
+	d := &Document{Path: path}
+	var node yaml.Node
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	err := dec.Decode(&d.Node)
+	err := dec.Decode(&node)
 	if err == io.EOF {
 		return d
 	}
@@ -52,12 +61,11 @@ func parse(path string, raw []byte) *Document {
 		d.Err = fmt.Errorf("catalog must contain exactly one YAML document")
 		return d
 	}
-	if len(d.Node.Content) == 0 {
+	if len(node.Content) == 0 {
 		return d
 	}
-	root := d.Node.Content[0]
+	root := node.Content[0]
 	if root.Tag == "!!null" && root.Value == "" {
-		d.Node = yaml.Node{}
 		return d
 	}
 	if root.Kind != yaml.MappingNode {
@@ -71,6 +79,18 @@ func parse(path string, raw []byte) *Document {
 			d.Diagnostics = append(d.Diagnostics, "discovery: "+err.Error())
 		} else {
 			d.Discovery = settings
+		}
+	}
+	if browseNode := nodeField(root, "browse"); browseNode != nil {
+		var settings browseSettings
+		err := strictTypes(browseNode, reflect.TypeOf(settings))
+		if err == nil {
+			err = browseNode.Decode(&settings)
+		}
+		if err != nil {
+			d.Diagnostics = append(d.Diagnostics, "browse: "+err.Error())
+		} else {
+			d.browse = settings
 		}
 	}
 	apps, err := applicationList(root)
@@ -119,11 +139,11 @@ func applicationList(root *yaml.Node) (*yaml.Node, error) {
 			apps = root.Content[i+1]
 		}
 	}
-	if apps == nil && nodeField(root, "discovery") != nil {
+	if apps == nil && (nodeField(root, "discovery") != nil || nodeField(root, "browse") != nil) {
 		return &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}, nil
 	}
 	if apps == nil || apps.Kind != yaml.SequenceNode {
-		return nil, fmt.Errorf("catalog requires applications or discovery")
+		return nil, fmt.Errorf("catalog requires applications, discovery, or browse")
 	}
 	return apps, nil
 }

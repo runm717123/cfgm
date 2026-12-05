@@ -3,32 +3,35 @@ package tui
 import (
 	"context"
 	"os"
-	"strings"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"cfgm/internal/catalog"
 	"cfgm/internal/discovery"
+	"cfgm/internal/environment"
 	"cfgm/internal/files"
 )
 
 type Model struct {
+	Environment                *environment.Manager
+	LoadSystemEnvironment      func() (map[string]string, error)
+	EnvironmentOpen            bool
+	Env                        environmentView
 	Apps                       []discovery.Application
 	Catalog                    *catalog.Document
 	Diagnostics                []string
 	AppIndex, FileIndex, Focus int
+	treeOnApp                  bool
+	treeStart                  int
+	expandedApps               map[string]bool
 	Width, Height              int
 	Version                    string
 	Dialog                     string
 	DialogScroll               int
-	CatalogOpen, Saving        bool
-	OpeningCatalog             bool
+	OpeningConfig              bool
 	HelpOpen                   bool
 	HelpScroll                 int
-	CatalogIndex               int
-	Form                       *CatalogForm
-	confirm                    func() tea.Cmd
 	Search                     textinput.Model
 	Searching                  bool
 	SearchMode                 SearchMode
@@ -81,22 +84,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.applySearch(msg)
 	case scanMsg:
 		return m, m.applyScan(msg)
-	case catalogReadyMsg:
-		return m, m.catalogReady(msg)
-	case CatalogEditorDoneMsg:
-		m.catalogEditorDone(msg)
+	case configReadyMsg:
+		return m, m.configReady(msg)
+	case ConfigEditorDoneMsg:
+		m.configEditorDone(msg)
 		return m, m.startScan()
-	case savedMsg:
-		m.Saving = false
-		if msg.Err != nil {
-			m.Dialog = msg.Err.Error()
-		} else {
-			m.Catalog = msg.Document
-			m.Form = nil
-			m.CatalogIndex = min(m.CatalogIndex, max(0, len(m.Catalog.Entries)-1))
-			m.Dialog = "Catalog saved. Refreshing discovery."
-			return m, m.startScan()
-		}
 	case EditorDoneMsg:
 		return m, m.editorDone(msg)
 	case watchMsg:
@@ -115,155 +107,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.Width = msg.Width
 		m.Height = msg.Height
 		m.Search.SetWidth(max(1, m.searchInnerWidth()-28))
+		m.resizeEnvironmentForm()
 		if m.Searching {
 			var inputCmd tea.Cmd
 			m.Search, inputCmd = m.Search.Update(msg)
 			return m, tea.Batch(inputCmd, m.loadPreview())
 		}
-	case tea.KeyPressMsg:
-		key := msg.String()
-		if key == "ctrl+c" || (key == "q" && (m.Width < 28 || m.Height < 10)) {
-			m.Close()
-			return m, tea.Quit
-		}
-		if key == "ctrl+k" {
-			m.HelpOpen = !m.HelpOpen
-			m.HelpScroll = 0
-			return m, nil
-		}
-		if m.HelpOpen {
-			return m.helpUpdate(key)
-		}
-		if m.Saving || m.OpeningCatalog {
-			return m, nil
-		}
-		if key == "ctrl+o" {
-			if m.Form != nil {
-				m.Dialog = "Save or cancel the catalog draft before opening the config file."
-				m.DialogScroll = 0
-				return m, nil
-			}
-			if m.confirm != nil {
-				return m, nil
-			}
-			m.Dialog = ""
-			m.DialogScroll = 0
-			return m, m.openConfig()
-		}
-		if m.Dialog != "" {
-			if key == "j" || key == "down" {
-				m.DialogScroll = min(m.DialogScroll+1, max(0, len(m.dialogLines())-m.modalPageHeight()))
-				return m, nil
-			}
-			if key == "k" || key == "up" {
-				m.DialogScroll = max(0, m.DialogScroll-1)
-				return m, nil
-			}
-			if m.confirm != nil && key == "y" {
-				action := m.confirm
-				m.confirm = nil
-				m.Dialog = ""
-				m.DialogScroll = 0
-				return m, action()
-			}
-			if key == "esc" || key == "q" || key == "enter" {
-				m.Dialog = ""
-				m.DialogScroll = 0
-				m.confirm = nil
-			}
-			return m, nil
-		}
-		if m.Form != nil {
-			return m.formUpdate(msg)
-		}
-		if m.CatalogOpen {
-			return m.catalogUpdate(key)
-		}
-		if m.Searching {
-			return m.searchUpdate(msg)
-		}
-		switch key {
-		case "1":
-			m.Focus = 0
-		case "2":
-			m.Focus = 1
-		case "3":
-			m.Focus = 2
-		case "q":
-			m.Close()
-			return m, tea.Quit
-		case "e":
-			return m, m.edit()
-		case "r":
-			return m, m.startScan()
-		case "?":
-			m.Dialog = "Diagnostics\n" + strings.Join(m.Diagnostics, "\n")
-			if len(m.Diagnostics) == 0 {
-				m.Dialog = "No diagnostics."
-			}
-		case "c":
-			m.CatalogOpen = true
-		case "/":
-			m.Searching = true
-			m.SearchMode = PathnameSearch
-			m.ResultIndex = 0
-			m.Search.SetValue("")
-			m.Search.SetWidth(max(1, m.searchInnerWidth()-28))
-			return m, tea.Batch(m.Search.Focus(), m.startSearch(false))
-		case "esc":
-			m.Search.SetValue("")
-		case "pgdown":
-			if m.Preview.More {
-				m.PageIndex++
-				m.Scroll = 0
-				return m, m.loadPreview()
-			}
-		case "pgup":
-			if m.PageIndex > 0 {
-				m.PageIndex--
-				m.Scroll = 0
-				return m, m.loadPreview()
-			}
-		case "tab", "l":
-			m.Focus = (m.Focus + 1) % 3
-		case "shift+tab", "h":
-			m.Focus = (m.Focus + 2) % 3
-		case "j", "down":
-			if m.Focus == 2 {
-				rows, _ := m.browsePreviewRows(m.browseWidths()[2] - 4)
-				m.Scroll = min(m.Scroll+1, max(0, len(rows)-1))
-				return m, nil
-			}
-			m.move(1)
-			return m, m.selectionChanged()
-		case "k", "up":
-			if m.Focus == 2 {
-				m.Scroll = max(0, m.Scroll-1)
-				return m, nil
-			}
-			m.move(-1)
-			return m, m.selectionChanged()
-		}
 	default:
-		if m.Form != nil {
-			return m.formUpdate(msg)
-		}
-		if m.Searching {
-			return m.searchUpdate(msg)
-		}
+		return m.routeInput(msg)
 	}
 	return m, nil
-}
-func (m *Model) move(delta int) {
-	if len(m.Apps) == 0 {
-		return
-	}
-	if m.Focus == 0 {
-		m.AppIndex = (m.AppIndex + delta + len(m.Apps)) % len(m.Apps)
-		m.FileIndex = 0
-	}
-	if m.Focus == 1 {
-		n := len(m.Apps[m.AppIndex].Files)
-		m.FileIndex = (m.FileIndex + delta + n) % n
-	}
 }

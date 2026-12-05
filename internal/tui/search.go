@@ -30,7 +30,6 @@ type SearchResult struct {
 type searchMsg struct {
 	Generation uint64
 	Results    []SearchResult
-	Selection  SearchResult
 	Error      string
 }
 
@@ -58,10 +57,7 @@ func (m *Model) startSearch(preserveSelection bool) tea.Cmd {
 	}
 	m.SearchGeneration++
 	generation := m.SearchGeneration
-	selection := SearchResult{}
-	if preserveSelection {
-		selection = m.searchSelection()
-	} else {
+	if !preserveSelection {
 		m.SearchResults = nil
 		m.ResultIndex = 0
 		m.loadPreview()
@@ -97,7 +93,7 @@ func (m *Model) startSearch(preserveSelection bool) tea.Cmd {
 	m.SearchBusy = true
 	mode, home := m.SearchMode, m.Home
 	return func() tea.Msg {
-		result := searchMsg{Generation: generation, Selection: selection}
+		result := searchMsg{Generation: generation}
 		var failures []string
 		for _, file := range candidates {
 			if ctx.Err() != nil {
@@ -132,12 +128,14 @@ func (m *Model) applySearch(msg searchMsg) tea.Cmd {
 	if !m.Searching || msg.Generation != m.SearchGeneration {
 		return nil
 	}
+	// Navigation can change the selected result while a refresh runs.
+	selected := m.searchSelection()
 	m.SearchResults = msg.Results
 	m.SearchError = msg.Error
 	m.SearchBusy = false
 	m.ResultIndex = 0
 	for i, result := range msg.Results {
-		if result.File.Path == msg.Selection.File.Path && result.Line == msg.Selection.Line {
+		if result.File.Path == selected.File.Path && result.Line == selected.Line {
 			m.ResultIndex = i
 			break
 		}
@@ -160,6 +158,22 @@ func (m *Model) leaveSearch() {
 	m.Search.Blur()
 }
 
+func (m *Model) setSearchMode(mode SearchMode) tea.Cmd {
+	if m.SearchMode == mode {
+		return nil
+	}
+	m.SearchMode = mode
+	return m.startSearch(false)
+}
+
+func (m *Model) selectSearchResult(index int) tea.Cmd {
+	if index < 0 || index >= len(m.SearchResults) || index == m.ResultIndex {
+		return nil
+	}
+	m.ResultIndex = index
+	return m.selectionChanged()
+}
+
 func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
@@ -169,21 +183,15 @@ func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Batch(m.loadPreview(), m.startWatch())
 		case "tab", "shift+tab":
 			if m.SearchMode == PathnameSearch {
-				m.SearchMode = ContentSearch
-			} else {
-				m.SearchMode = PathnameSearch
+				return m, m.setSearchMode(ContentSearch)
 			}
-			return m, m.startSearch(false)
+			return m, m.setSearchMode(PathnameSearch)
 		case "down", "up":
-			if len(m.SearchResults) == 0 {
-				return m, nil
-			}
 			delta := 1
 			if key.String() == "up" {
 				delta = -1
 			}
-			m.ResultIndex = max(0, min(len(m.SearchResults)-1, m.ResultIndex+delta))
-			return m, m.selectionChanged()
+			return m, m.selectSearchResult(m.ResultIndex + delta)
 		case "ctrl+e":
 			return m, m.edit()
 		case "enter":
@@ -194,7 +202,8 @@ func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			for a, app := range m.Apps {
 				for f, file := range app.Files {
 					if file.AppID == result.File.AppID && file.Path == result.File.Path {
-						m.AppIndex, m.FileIndex, m.Focus = a, f, 1
+						m.setTreeSelection(treeRow{app: a, file: f})
+						m.Focus = browseTreeFocus
 						m.leaveSearch()
 						return m, m.selectionChanged()
 					}
