@@ -108,13 +108,16 @@ func TestScanExclusionsLimitsAndOverlappingRoots(t *testing.T) {
 	doc.Discovery.Directories = append(doc.Discovery.Directories, config)
 	result := runScan(t, doc, roots)
 	app := findApp(result.Apps, "tool")
-	if app == nil || len(app.Files) != 2 || !result.Progress.Incomplete {
+	if app == nil || len(app.Files) != 2 || !result.Progress.Done {
 		t.Fatal(result)
+	}
+	if result.Progress.Incomplete() || len(result.Diagnostics) != 0 {
+		t.Fatal("scan within the depth boundary should finish without warnings", result)
 	}
 	limit := 1
 	doc.Discovery.MaxEntries = &limit
 	result = runScan(t, doc, roots)
-	if !result.Progress.Incomplete || len(result.Diagnostics) == 0 {
+	if !result.Progress.EntryLimitReached || len(result.Diagnostics) == 0 {
 		t.Fatal("limit was silent", result)
 	}
 }
@@ -144,7 +147,7 @@ func TestCancelledScanStopsAndReportsIncomplete(t *testing.T) {
 	cancel()
 	var final Update
 	Scan(ctx, doc, roots, func(update Update) { final = update })
-	if !final.Progress.Done || !final.Progress.Incomplete {
+	if !final.Progress.Done || !final.Progress.Cancelled {
 		t.Fatal(final)
 	}
 }

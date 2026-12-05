@@ -267,7 +267,7 @@ Previews refresh after editor saves and external changes to the selected file. U
 - **`cfgm: command not found`:** Check that `$HOME/.local/bin/cfgm` exists and `~/.local/bin` is on your `PATH`. Open a new terminal after updating your shell configuration.
 - **The editor does not open:** Set `VISUAL` or `EDITOR` to an installed executable and check its availability with `command -v`, for example `command -v nvim`.
 - **A configuration is missing:** Press `?` for diagnostics and `r` to rescan. Add its directory or register its exact path through `Ctrl+O`.
-- **The scan is incomplete:** Review the affected paths under `?`. Scans have depth and entry limits; see the [discovery guide](docs/automatic-discovery.md#scan-limits-and-incomplete-results).
+- **The scan reports a problem:** Press `?` to see the affected paths and reasons. See the [discovery guide](docs/automatic-discovery.md#scan-limits-and-incomplete-results) for scan limits and what to do when a file is outside the scan scope.
 - **The binary will not run:** Confirm you are using Linux, `uname -m` reports `x86_64`, and you downloaded the AMD64 archive. Linux ARM64, macOS, and Windows are not ready yet.
 
 For bugs, [open an issue](https://github.com/runm717123/cfg-dev/issues) with your `cfgm --version` output, Linux distribution, CPU architecture, and steps to reproduce the problem.

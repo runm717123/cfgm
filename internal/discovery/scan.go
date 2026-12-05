@@ -23,9 +23,19 @@ const maxDirectoryDepth = 3
 type Progress struct {
 	Directory          string
 	Entries, Files     int
-	Done, Incomplete   bool
+	Done               bool
+	StartFailed        bool
+	Cancelled          bool
+	EntryLimitReached  bool
+	UnreadableFolders  int
+	DirectoryLinkCycle bool
 	OmittedDiagnostics int
 }
+
+func (p Progress) Incomplete() bool {
+	return p.StartFailed || p.Cancelled || p.EntryLimitReached || p.UnreadableFolders > 0 || p.DirectoryLinkCycle
+}
+
 type Update struct {
 	Apps        []Application
 	Diagnostics []string
@@ -115,7 +125,7 @@ func Scan(ctx context.Context, document *catalog.Document, roots platform.Roots,
 		s.walk(roots.Home, roots.Home, 0, "", true, &count, map[string]bool{})
 	}
 	if ctx.Err() != nil {
-		s.progress.Incomplete = true
+		s.progress.Cancelled = true
 		s.diagnostic("Scan cancelled before all directories were examined")
 	}
 	s.progress.Directory = ""
@@ -271,8 +281,7 @@ func (s *scanState) walk(directory, root string, depth int, inferred string, hom
 		return
 	}
 	if *count >= s.options.MaxEntries {
-		s.progress.Incomplete = true
-		s.diagnostic(fmt.Sprintf("Scan incomplete at %s: max_entries (%d) reached", root, s.options.MaxEntries))
+		s.reportEntryLimit(root)
 		return
 	}
 	if s.excluded(directory) {
@@ -285,7 +294,7 @@ func (s *scanState) walk(directory, root string, depth int, inferred string, hom
 	target, err := filepath.EvalSymlinks(directory)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			s.progress.Incomplete = true
+			s.progress.UnreadableFolders++
 			s.diagnostic(fmt.Sprintf("%s: %v", directory, err))
 		}
 		return
@@ -295,21 +304,26 @@ func (s *scanState) walk(directory, root string, depth int, inferred string, hom
 	}
 	targetKey := platform.PathKey(target)
 	if ancestors[targetKey] {
-		s.progress.Incomplete = true
+		s.progress.DirectoryLinkCycle = true
 		s.diagnostic("Skipped directory link cycle: " + directory)
 		return
 	}
 	file, err := os.Open(directory)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			s.progress.Incomplete = true
+			s.progress.UnreadableFolders++
 			s.diagnostic(fmt.Sprintf("%s: %v", directory, err))
 		}
 		return
 	}
 	defer file.Close()
 	stat, err := file.Stat()
-	if err != nil || !stat.IsDir() {
+	if err != nil {
+		s.progress.UnreadableFolders++
+		s.diagnostic(fmt.Sprintf("%s: %v", directory, err))
+		return
+	}
+	if !stat.IsDir() {
 		return
 	}
 	s.visited[key] = true
@@ -321,7 +335,7 @@ func (s *scanState) walk(directory, root string, depth int, inferred string, hom
 		}
 		entries, readErr := file.ReadDir(128)
 		if readErr != nil && readErr != io.EOF {
-			s.progress.Incomplete = true
+			s.progress.UnreadableFolders++
 			s.diagnostic(fmt.Sprintf("%s: %v", directory, readErr))
 			return
 		}
@@ -330,8 +344,7 @@ func (s *scanState) walk(directory, root string, depth int, inferred string, hom
 				return
 			}
 			if *count >= s.options.MaxEntries {
-				s.progress.Incomplete = true
-				s.diagnostic(fmt.Sprintf("Scan incomplete at %s: max_entries (%d) reached", root, s.options.MaxEntries))
+				s.reportEntryLimit(root)
 				return
 			}
 			*count = *count + 1
@@ -357,8 +370,6 @@ func (s *scanState) walk(directory, root string, depth int, inferred string, hom
 			}
 			if isDirectory {
 				if depth >= maxDirectoryDepth {
-					s.progress.Incomplete = true
-					s.diagnostic(fmt.Sprintf("Scan incomplete at %s: three directory levels reached", path))
 					continue
 				}
 				owner := inferred
@@ -384,6 +395,11 @@ func (s *scanState) walk(directory, root string, depth int, inferred string, hom
 			return
 		}
 	}
+}
+
+func (s *scanState) reportEntryLimit(root string) {
+	s.progress.EntryLimitReached = true
+	s.diagnostic(fmt.Sprintf("Scan stopped at %s: max_entries (%d) reached", root, s.options.MaxEntries))
 }
 func (s *scanState) diagnostic(message string) {
 	if s.diagnosticSet[message] {

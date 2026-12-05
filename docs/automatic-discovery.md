@@ -173,6 +173,8 @@ Scanning stops at **three directory levels below each root**. This is fixed beha
 
 Scanning also has an existing budget of **50,000 examined entries per root**. An entry is a file, directory, or link, including entries excluded from deeper traversal. Folder reads are batched rather than loading an entire large directory at once. Overlapping candidate directories are visited once, with more specific roots processed first.
 
-Depth limits, entry limits, cancellation, inaccessible directories, and directory-link cycles produce an explicit **Scan incomplete** status. Press **?** for affected paths and reasons, then press **r** to rescan after any changes. A completed scan is not a promise that every file is configuration or that every configuration on the machine was found. Files outside configured roots/rules require an additional directory, filter, or explicit registration.
+When the scan finishes normally, the status shows how many configurations it found. Folders below the three-level boundary are outside the scan scope. Add a directory as a scan root or register a file explicitly to include deeper configurations.
+
+If the scan hits the entry budget, is cancelled, encounters an unreadable folder, or skips a directory link loop, the status shows the reason alongside the result count. Press **?** for the affected paths and reasons, then press **r** to rescan after any changes.
 
 Browsing stays responsive during scans. The selected file's preview refreshes as it changes; rescan to find newly created files and applications.
