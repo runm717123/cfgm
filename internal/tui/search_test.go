@@ -231,6 +231,30 @@ func TestSearchHighlightCoversTheRowWithoutHighlightingSubstrings(t *testing.T) 
 	}
 }
 
+func TestSearchRefreshRetainsSelectionMadeWhileItRuns(t *testing.T) {
+	m := searchFixture(t)
+	completeSearch(t, m, "config")
+	m.ScanGeneration = 1
+	_, refresh := m.Update(scanMsg{
+		Generation: 1,
+		OK:         true,
+		Update:     discovery.Update{Apps: m.Apps, Progress: discovery.Progress{Done: true}},
+	})
+	if refresh == nil {
+		t.Fatal("scan did not refresh the active search")
+	}
+
+	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	selected := m.searchSelection().File.Path
+	if selected != m.Apps[1].Files[0].Path {
+		t.Fatal("keyboard navigation did not select the second result")
+	}
+	m.Update(refresh())
+	if got := m.searchSelection().File.Path; got != selected {
+		t.Fatalf("refresh moved selection to %s, want %s", got, selected)
+	}
+}
+
 func TestDiagnosticsAreAccessible(t *testing.T) {
 	m := New(nil, &catalog.Document{}, []string{"first error", "second error"})
 	m.Update(tea.KeyPressMsg{Code: '?', Text: "?"})

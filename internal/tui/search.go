@@ -30,7 +30,6 @@ type SearchResult struct {
 type searchMsg struct {
 	Generation uint64
 	Results    []SearchResult
-	Selection  SearchResult
 	Error      string
 }
 
@@ -58,10 +57,7 @@ func (m *Model) startSearch(preserveSelection bool) tea.Cmd {
 	}
 	m.SearchGeneration++
 	generation := m.SearchGeneration
-	selection := SearchResult{}
-	if preserveSelection {
-		selection = m.searchSelection()
-	} else {
+	if !preserveSelection {
 		m.SearchResults = nil
 		m.ResultIndex = 0
 		m.loadPreview()
@@ -97,7 +93,7 @@ func (m *Model) startSearch(preserveSelection bool) tea.Cmd {
 	m.SearchBusy = true
 	mode, home := m.SearchMode, m.Home
 	return func() tea.Msg {
-		result := searchMsg{Generation: generation, Selection: selection}
+		result := searchMsg{Generation: generation}
 		var failures []string
 		for _, file := range candidates {
 			if ctx.Err() != nil {
@@ -132,12 +128,14 @@ func (m *Model) applySearch(msg searchMsg) tea.Cmd {
 	if !m.Searching || msg.Generation != m.SearchGeneration {
 		return nil
 	}
+	// Navigation can change the selected result while a refresh runs.
+	selected := m.searchSelection()
 	m.SearchResults = msg.Results
 	m.SearchError = msg.Error
 	m.SearchBusy = false
 	m.ResultIndex = 0
 	for i, result := range msg.Results {
-		if result.File.Path == msg.Selection.File.Path && result.Line == msg.Selection.Line {
+		if result.File.Path == selected.File.Path && result.Line == selected.Line {
 			m.ResultIndex = i
 			break
 		}
