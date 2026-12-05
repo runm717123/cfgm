@@ -1,4 +1,4 @@
-// Package catalog loads application identities and discovery settings.
+// Package catalog loads application identities and personal settings.
 package catalog
 
 import (
@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"strings"
 	"unicode"
 
@@ -22,6 +23,15 @@ type Document struct {
 	Err         error
 	Missing     bool
 	Discovery   *DiscoverySettings
+	browse      browseSettings
+}
+
+type browseSettings struct {
+	KeepAppsExpanded *bool `yaml:"keep_apps_expanded"`
+}
+
+func (d *Document) KeepAppsExpanded() bool {
+	return d == nil || d.browse.KeepAppsExpanded == nil || *d.browse.KeepAppsExpanded
 }
 
 func Load(path string) *Document {
@@ -71,6 +81,18 @@ func parse(path string, raw []byte) *Document {
 			d.Discovery = settings
 		}
 	}
+	if browseNode := nodeField(root, "browse"); browseNode != nil {
+		var settings browseSettings
+		err := strictTypes(browseNode, reflect.TypeOf(settings))
+		if err == nil {
+			err = browseNode.Decode(&settings)
+		}
+		if err != nil {
+			d.Diagnostics = append(d.Diagnostics, "browse: "+err.Error())
+		} else {
+			d.browse = settings
+		}
+	}
 	apps, err := applicationList(root)
 	if err != nil {
 		d.Err = err
@@ -117,11 +139,11 @@ func applicationList(root *yaml.Node) (*yaml.Node, error) {
 			apps = root.Content[i+1]
 		}
 	}
-	if apps == nil && nodeField(root, "discovery") != nil {
+	if apps == nil && (nodeField(root, "discovery") != nil || nodeField(root, "browse") != nil) {
 		return &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}, nil
 	}
 	if apps == nil || apps.Kind != yaml.SequenceNode {
-		return nil, fmt.Errorf("catalog requires applications or discovery")
+		return nil, fmt.Errorf("catalog requires applications, discovery, or browse")
 	}
 	return apps, nil
 }

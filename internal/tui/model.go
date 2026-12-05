@@ -22,6 +22,9 @@ type Model struct {
 	Catalog                    *catalog.Document
 	Diagnostics                []string
 	AppIndex, FileIndex, Focus int
+	treeOnApp                  bool
+	treeStart                  int
+	expandedApps               map[string]bool
 	Width, Height              int
 	Version                    string
 	Dialog                     string
@@ -114,19 +117,4 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.routeInput(msg)
 	}
 	return m, nil
-}
-func (m *Model) move(delta int) {
-	if len(m.Apps) == 0 {
-		return
-	}
-	if m.Focus == 0 {
-		m.AppIndex = (m.AppIndex + delta + len(m.Apps)) % len(m.Apps)
-		m.FileIndex = 0
-	}
-	if m.Focus == 1 {
-		n := len(m.Apps[m.AppIndex].Files)
-		if n > 0 {
-			m.FileIndex = (m.FileIndex + delta + n) % n
-		}
-	}
 }

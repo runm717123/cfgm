@@ -11,6 +11,16 @@ import (
 	"cfgm/internal/files"
 )
 
+func (m *Model) environmentWidths() [3]int {
+	width := max(4, m.Width-2)
+	if m.Width < 90 {
+		return [3]int{width, width, width}
+	}
+	available := width - 2
+	scopes, names := available*22/100, available*33/100
+	return [3]int{scopes, names, available - scopes - names}
+}
+
 func (m *Model) viewTabs(width int) string {
 	labels := [2]string{"Configurations", "Environment Variables"}
 	hint := "  Ctrl+T view"
@@ -76,7 +86,7 @@ func (m *Model) environmentView() string {
 	if m.Width < 90 {
 		height = max(3, height-1)
 	}
-	widths := m.browseWidths()
+	widths := m.environmentWidths()
 	variables := m.environmentVariables()
 	m.selectedVariable()
 	var scopes, names []string

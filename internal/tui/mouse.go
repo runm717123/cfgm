@@ -27,45 +27,19 @@ func (m *Model) clickBrowse(point image.Point) tea.Cmd {
 		}
 		return nil
 	}
-	for panel, rect := range layout.panels {
-		if !point.In(rect) {
-			continue
+	tree := layout.panels[browseTreeFocus]
+	switch {
+	case point.In(layout.panels[browsePreviewFocus]):
+		m.Focus = browsePreviewFocus
+	case point.In(tree):
+		m.Focus = browseTreeFocus
+		row := point.Y - tree.Min.Y - 1
+		rows := m.visibleTreeRows(tree.Dy() - 1)
+		if row >= 0 && row < len(rows) {
+			return m.selectTreeRow(rows[row])
 		}
-		m.Focus = panel
-		if !point.In(rect.Inset(1)) {
-			return nil
-		}
-		row := point.Y - rect.Min.Y - 1
-		height := rect.Dy() - 2
-		switch panel {
-		case 0:
-			start, _ := visibleRows(len(m.Apps), m.AppIndex, height)
-			return m.selectBrowseApp(start + row)
-		case 1:
-			fileRow := m.browseFileStart(height) + row
-			if fileRow%fileRowHeight != fileRowHeight-1 {
-				return m.selectBrowseFile(fileRow / fileRowHeight)
-			}
-		}
-		return nil
 	}
 	return nil
-}
-
-func (m *Model) selectBrowseApp(index int) tea.Cmd {
-	if index < 0 || index >= len(m.Apps) || index == m.AppIndex {
-		return nil
-	}
-	m.AppIndex, m.FileIndex = index, 0
-	return m.selectionChanged()
-}
-
-func (m *Model) selectBrowseFile(index int) tea.Cmd {
-	if len(m.Apps) == 0 || index < 0 || index >= len(m.Apps[m.AppIndex].Files) || index == m.FileIndex {
-		return nil
-	}
-	m.FileIndex = index
-	return m.selectionChanged()
 }
 
 func (m *Model) clickSearch(point image.Point) tea.Cmd {
@@ -96,11 +70,9 @@ func (m *Model) scrollSearch(point image.Point, delta int) tea.Cmd {
 func (m *Model) scrollBrowse(point image.Point, delta int) tea.Cmd {
 	layout := m.browseGeometry(m.browseWidths())
 	switch {
-	case point.In(layout.panels[0]):
-		return m.selectBrowseApp(m.AppIndex + delta)
-	case point.In(layout.panels[1]):
-		return m.selectBrowseFile(m.FileIndex + delta)
-	case point.In(layout.panels[2]):
+	case point.In(layout.panels[browseTreeFocus]):
+		return m.moveTree(delta)
+	case point.In(layout.panels[browsePreviewFocus]):
 		m.scrollBrowsePreview(delta)
 	}
 	return nil

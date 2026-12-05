@@ -250,7 +250,7 @@ func (m *Model) environmentUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if key.String() == "pgdown" || key.String() == "pgup" {
 				delta *= max(1, m.Height-10)
 			}
-			rows := m.environmentDetails(m.browseWidths()[2] - 4)
+			rows := m.environmentDetails(m.environmentWidths()[2] - 4)
 			m.Env.Scroll = max(0, min(m.Env.Scroll+delta, len(rows)-1))
 		}
 	case "/":

@@ -9,7 +9,7 @@ if scenario=='browse':
  open(os.path.join(home,'.config','nvim','init.lua'),'w').write('return {neovim_contents=true}\n')
 if scenario=='mouse':
  with open(os.path.join(home,'.codex','config.toml'),'a') as config:
-  config.write('# preview filler\n'*7 + 'wheel_marker = true\n')
+  config.write('# preview filler\n'*9 + 'wheel_marker = true\n')
 if scenario=='discovery':
  os.makedirs(os.path.join(home,'.config','unregistered'))
  open(os.path.join(home,'.config','unregistered','settings.toml'),'w').write("value = 'unknown_original'\n")
@@ -85,7 +85,7 @@ try:
   else:assert b'replace_paths' in before and b'applications: []' in before
   assert 'saved by config editor' in open(catalog).read()
   os.write(master,b'\x0b');wait_for(b'Keyboard shortcuts')
-  os.write(master,b'\x1b[F');wait_for(b'Delete next character')
+  os.write(master,b'\x1b[F');wait_for(b'Text input')
   os.write(master,b'\x1b');wait_for(b'Refreshing discovery')
   os.write(master,b'\r');wait_for(b'Ctrl+O config')
  elif scenario=='nosave':
@@ -93,18 +93,20 @@ try:
  elif scenario=='browse':
   os.write(master,b'/nvim');wait_for(b'> ~/.config/nvim/init.lua')
   os.write(master,b'\r');wait_for(b'neovim_contents')
-  fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',20,60,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'2 Files')
-  for key,title in [(b'1',b'1 Applications'),(b'3',b'3 Preview'),(b'2',b'2 Files')]:
-   os.write(master,key);wait_for(title)
+  os.write(master,b'hh');wait_for(b"before")
+  os.write(master,b'l');wait_for(b'neovim_contents')
+  fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',20,60,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'1 Tree')
+  os.write(master,b'2');wait_for(b'neovim_contents')
+  os.write(master,b'1');wait_for(b'init.lua')
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',3,20,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'Resize terminal')
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',40,140,0,0));os.kill(pid,signal.SIGWINCH);wait_for(b'neovim_contents')
  elif scenario=='mouse':
   assert b'\x1b[?1002h' in terminal.transcript
   fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',20,60,0,0))
   os.kill(pid,signal.SIGWINCH)
-  wait_for(b'1 Apps')
-  send_mouse(0,19,2)
-  send_mouse(0,19,2,'m')
+  wait_for(b'1 Tree')
+  send_mouse(0,11,3)
+  send_mouse(0,11,3,'m')
   wait_for(b'before')
   # The preview reserves a row for the file's discovery reason.
   send_mouse(65,9,9)

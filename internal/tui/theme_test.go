@@ -49,7 +49,7 @@ func TestShortcutDialogGroupsKeysAndCentersCard(t *testing.T) {
 	m := browseFixture()
 	m.Width, m.Height, m.HelpOpen = 120, 40, true
 	view := ansi.Strip(m.View().Content)
-	for _, text := range []string{"Keyboard shortcuts", "Navigation", "Actions", "General", "Switch panel", "Ctrl+O", "Esc / q / Ctrl+K close"} {
+	for _, text := range []string{"Keyboard shortcuts", "Configuration browser", "Actions", "General", "Switch between tree and preview", "Ctrl+O", "Esc / q / Ctrl+K close"} {
 		if !strings.Contains(view, text) {
 			t.Fatalf("missing %q in dialog:\n%s", text, view)
 		}

@@ -88,7 +88,7 @@ func validPlatform(value string) bool {
 	return value == "linux" || value == "windows" || value == "macos"
 }
 
-// YAML permits scalar coercions; discovery settings deliberately do not.
+// YAML permits scalar coercions; cfgm settings require the declared types.
 func strictTypes(n *yaml.Node, t reflect.Type) error {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -96,7 +96,7 @@ func strictTypes(n *yaml.Node, t reflect.Type) error {
 	switch t.Kind() {
 	case reflect.Struct:
 		if n.Kind != yaml.MappingNode {
-			return fmt.Errorf("discovery must be a mapping")
+			return fmt.Errorf("must be a mapping")
 		}
 		fields := map[string]reflect.Type{}
 		for i := 0; i < t.NumField(); i++ {
@@ -108,10 +108,10 @@ func strictTypes(n *yaml.Node, t reflect.Type) error {
 			key := n.Content[i].Value
 			ft, ok := fields[key]
 			if !ok {
-				return fmt.Errorf("unknown discovery field %q", key)
+				return fmt.Errorf("unknown field %q", key)
 			}
 			if seen[key] {
-				return fmt.Errorf("duplicate discovery field %q", key)
+				return fmt.Errorf("duplicate field %q", key)
 			}
 			seen[key] = true
 			if err := strictTypes(n.Content[i+1], ft); err != nil {

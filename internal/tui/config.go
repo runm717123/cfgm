@@ -20,6 +20,17 @@ func (m *Model) openConfig() tea.Cmd {
 	path := m.Catalog.Path
 	return func() tea.Msg { return configReadyMsg{catalog.Ensure(path)} }
 }
+
+func (m *Model) setCatalog(document *catalog.Document) {
+	if !document.KeepAppsExpanded() && len(m.expandedApps) > 0 {
+		height := m.treeHeight()
+		screenRow := m.treeCursor() - m.treeTop(height)
+		m.expandedApps = nil
+		m.treeStart = max(0, m.treeCursor()-screenRow)
+	}
+	m.Catalog = document
+}
+
 func (m *Model) configReady(msg configReadyMsg) tea.Cmd {
 	m.OpeningConfig = false
 	if msg.Err != nil {
@@ -28,11 +39,11 @@ func (m *Model) configReady(msg configReadyMsg) tea.Cmd {
 		return nil
 	}
 	// Load the initialized configuration before opening the editor.
-	m.Catalog = catalog.Load(m.Catalog.Path)
+	m.setCatalog(catalog.Load(m.Catalog.Path))
 	return tea.ExecProcess(m.ConfigEditorCommand(), func(err error) tea.Msg { return ConfigEditorDoneMsg{err} })
 }
 func (m *Model) configEditorDone(msg ConfigEditorDoneMsg) {
-	m.Catalog = catalog.Load(m.Catalog.Path)
+	m.setCatalog(catalog.Load(m.Catalog.Path))
 	m.DialogScroll = 0
 	if msg.Err != nil {
 		m.Dialog = fmt.Sprintf("Editor failed for %s: %v\nSet VISUAL or EDITOR to one executable name or path.", m.Catalog.Path, msg.Err)

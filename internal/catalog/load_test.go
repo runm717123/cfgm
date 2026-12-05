@@ -44,6 +44,28 @@ func TestRejectNonStringFields(t *testing.T) {
 	}
 }
 
+func TestBrowseSettings(t *testing.T) {
+	for _, tc := range []struct {
+		name, input   string
+		keep, invalid bool
+	}{
+		{"default", "applications: []\n", true, false},
+		{"disabled", "browse:\n  keep_apps_expanded: false\n", false, false},
+		{"enabled", "browse:\n  keep_apps_expanded: true\n", true, false},
+		{"invalid", "browse:\n  keep_apps_expanded: 'false'\napplications:\n  - id: git\n", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			document := parse("config.yml", []byte(tc.input))
+			if document.Err != nil || document.KeepAppsExpanded() != tc.keep || (len(document.Diagnostics) > 0) != tc.invalid {
+				t.Fatalf("keep_apps_expanded = %t, document = %+v", document.KeepAppsExpanded(), document)
+			}
+			if tc.invalid && len(document.Entries) != 1 {
+				t.Fatal("invalid browse settings discarded a valid application")
+			}
+		})
+	}
+}
+
 func TestDiscoveryOptionsValidation(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.yml")
 	for _, tc := range []struct {

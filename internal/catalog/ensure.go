@@ -7,7 +7,12 @@ import (
 	"path/filepath"
 )
 
-const starterConfig = `# Your Config Manager discovery settings. Save and return to cfgm to rescan.
+const starterConfig = `# Your Config Manager settings. Save and return to cfgm to reload.
+# Apps stay expanded as you move through the configuration tree.
+# Uncomment both lines below to keep only the selected app open.
+# browse:
+#   keep_apps_expanded: false
+#
 # Paths extend the built-in definitions unless replace_paths is true.
 # Use enabled: false to disable an application.
 # ~ means your home directory; ${XDG_CONFIG_HOME} means your settings directory.
