@@ -1,6 +1,7 @@
 package files
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -59,10 +60,9 @@ func SearchContent(ctx context.Context, path string, expression *regexp.Regexp) 
 	return matches, nil
 }
 
-// PreviewLine returns a window around a content result, including results beyond
-// the normal byte-paged preview. Only that window is retained by the terminal.
+// PreviewLine streams to a content result and retains at most PageBytes of text.
 func PreviewLine(ctx context.Context, path string, line, height int) Page {
-	data, err := readSearchText(ctx, path)
+	f, err := openSearchFile(ctx, path)
 	if err != nil {
 		status := Inspect(path).Status
 		if status == Available {
@@ -70,22 +70,70 @@ func PreviewLine(ctx context.Context, path string, line, height int) Page {
 		}
 		return Page{Status: status}
 	}
-	if bytes.HasPrefix(data, []byte("bplist00")) {
+	defer f.Close()
+	reader := bufio.NewReader(f)
+	header, _ := reader.Peek(len("bplist00"))
+	if bytes.Equal(header, []byte("bplist00")) {
 		return Page{Status: Available, Plain: binaryPreviewMessage, Styled: binaryPreviewMessage}
 	}
-	lines := strings.Split(string(data), "\n")
-	height = max(1, height)
-	selected := min(max(0, line-1), len(lines)-1)
-	start := max(0, min(selected-height/2, len(lines)-height))
-	end := min(len(lines), start+height)
-	for i := start; i < end; i++ {
-		lines[i] = strings.TrimSuffix(lines[i], "\r")
+
+	line = max(1, line)
+	height = min(max(1, height), PageBytes/2)
+	// Share the byte budget across rows, with room for line breaks. A long
+	// neighboring line cannot consume the space reserved for the match.
+	rowBytes := (PageBytes - (height - 1)) / height
+	window := make([][]byte, height)
+	for row := 1; ; row++ {
+		lastRow := row >= height && row >= line && row-line >= (height-1)/2
+		slot := (row - 1) % height
+		if window[slot] == nil {
+			window[slot] = make([]byte, 0, rowBytes)
+		}
+		text, err := readPreviewRow(ctx, reader, window[slot][:0], lastRow)
+		if err != nil && err != io.EOF {
+			return Page{Status: Inaccessible}
+		}
+		window[slot] = text
+		if lastRow || err == io.EOF {
+			rowCount := min(row, height)
+			firstLine := row - rowCount + 1
+			rows := make([][]byte, rowCount)
+			for i := range rows {
+				rows[i] = window[(firstLine-1+i)%height]
+			}
+			content := string(bytes.Join(rows, []byte("\n")))
+			return Page{Status: Available, FirstLine: firstLine, Plain: content, Styled: content}
+		}
 	}
-	text := strings.Join(lines[start:end], "\n")
-	return Page{Status: Available, FirstLine: start + 1, Plain: text, Styled: text}
 }
 
-func readSearchText(ctx context.Context, path string) ([]byte, error) {
+func readPreviewRow(ctx context.Context, reader *bufio.Reader, row []byte, lastRow bool) ([]byte, error) {
+	clipped := false
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		chunk, err := reader.ReadSlice('\n')
+		if err == nil || err == io.EOF {
+			chunk = bytes.TrimSuffix(chunk, []byte("\n"))
+		}
+		remaining := cap(row) - len(row)
+		clipped = clipped || len(chunk) > remaining
+		row = append(row, chunk[:min(len(chunk), remaining)]...)
+		if err != bufio.ErrBufferFull {
+			// CR and LF can arrive in different chunks.
+			if !clipped {
+				row = bytes.TrimSuffix(row, []byte("\r"))
+			}
+			return row, err
+		}
+		if lastRow && len(row) == cap(row) {
+			return row, nil
+		}
+	}
+}
+
+func openSearchFile(ctx context.Context, path string) (*os.File, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -97,14 +145,24 @@ func readSearchText(ctx context.Context, path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 	stat, err := f.Stat()
 	if err != nil {
+		f.Close()
 		return nil, err
 	}
 	if !stat.Mode().IsRegular() {
+		f.Close()
 		return nil, fmt.Errorf("%s: %s", path, NonRegular)
 	}
+	return f, nil
+}
+
+func readSearchText(ctx context.Context, path string) ([]byte, error) {
+	f, err := openSearchFile(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
 	var data bytes.Buffer
 	buffer := make([]byte, PageBytes)
 	for {

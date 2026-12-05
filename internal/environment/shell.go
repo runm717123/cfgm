@@ -77,7 +77,12 @@ function cfgm
     command %s --shell fish --session-file "$cfgm_session_file" $argv
     set -l cfgm_status $status
     if test $cfgm_status -eq 0
-        source "$cfgm_session_file"
+        # Open the script, then remove its directory entry before applying edits.
+        begin
+            command rm -f -- "$cfgm_session_file"; or return 1
+            source
+        end < "$cfgm_session_file"
+        return 0
     end
     command rm -f -- "$cfgm_session_file"
     return $cfgm_status
@@ -87,15 +92,21 @@ end
 	return fmt.Sprintf(`# Load persistent user variables, then wrap cfgm for session changes.
 eval "$(command %s env-script %s)"
 cfgm() {
-    local cfgm_session_file cfgm_status
-    cfgm_session_file=$(command mktemp) || return 1
-    command %s --shell %s --session-file "$cfgm_session_file" "$@"
-    cfgm_status=$?
-    if [ "$cfgm_status" -eq 0 ]; then
-        . "$cfgm_session_file"
+    # Positional parameters cannot be shadowed by exported variables.
+    set -- "$(command mktemp)" "$@"
+    [ -n "$1" ] || return 1
+    if command %s --shell %s --session-file "$1" "${@:2}"; then
+        # The open descriptor remains readable after removing the file.
+        {
+            command rm -f -- "$1" || return 1
+            . /dev/fd/3
+        } 3< "$1"
+        return 0
+    else
+        set -- "$1" "$?"
+        command rm -f -- "$1"
+        return "$2"
     fi
-    command rm -f -- "$cfgm_session_file"
-    return "$cfgm_status"
 }
 `, command, shell, command, shell), nil
 }

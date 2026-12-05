@@ -69,13 +69,22 @@ func (m *Manager) Reload() { m.UserError = m.Store.Load() }
 
 func (m *Manager) Variables(scope Scope, query string) []Variable {
 	var result []Variable
-	for s, values := range []map[string]string{m.session, m.Store.Values, m.SystemValues} {
-		if scope != All && Scope(s) != scope {
+	query = strings.ToLower(query)
+	sources := []struct {
+		scope  Scope
+		values map[string]string
+	}{
+		{scope: Session, values: m.session},
+		{scope: User, values: m.Store.Values},
+		{scope: System, values: m.SystemValues},
+	}
+	for _, source := range sources {
+		if scope != All && source.scope != scope {
 			continue
 		}
-		for name, value := range values {
-			if strings.Contains(strings.ToLower(name), strings.ToLower(query)) {
-				result = append(result, Variable{name, value, Scope(s)})
+		for name, value := range source.values {
+			if strings.Contains(strings.ToLower(name), query) {
+				result = append(result, Variable{Name: name, Value: value, Scope: source.scope})
 			}
 		}
 	}
