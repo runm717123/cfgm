@@ -1,0 +1,26 @@
+name: Codex security review reminder
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, reopened, edited]
+
+permissions: {}
+
+jobs:
+  remind:
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Show the security review request
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'MARKDOWN'
+          ## Request a Codex security review
+
+          Post this comment on the pull request to start the review.
+
+          > @codex review for security vulnerabilities only. Focus on issues introduced by this PR and suggest a fix for each finding.
+
+          Check the pull request for the completed review before merging.
+          MARKDOWN
