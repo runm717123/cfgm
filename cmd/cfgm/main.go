@@ -86,7 +86,7 @@ func newBrowser(getenv func(string) string) (*tui.Model, error) {
 	m.Rescan = func(ctx context.Context, emit func(discovery.Update)) {
 		scanRoots, err := platform.Resolve(getenv)
 		if err != nil {
-			emit(discovery.Update{Progress: discovery.Progress{Done: true, Incomplete: true}, Diagnostics: []string{err.Error()}})
+			emit(discovery.Update{Progress: discovery.Progress{Done: true, StartFailed: true}, Diagnostics: []string{err.Error()}})
 			return
 		}
 		document := catalog.Load(scanRoots.Catalog)

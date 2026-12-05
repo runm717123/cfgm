@@ -364,14 +364,14 @@ func (m *Model) browseLayout() string {
 	}
 	status := singleLine(m.scanStatus())
 	color := browseMuted
-	if m.ScanProgress.Incomplete || len(m.Diagnostics) > 0 {
+	if m.ScanProgress.Incomplete() || len(m.Diagnostics) > 0 {
 		color = lipgloss.Color("#e0af68")
 		if status == "" {
 			status = "Diagnostics available"
 		}
 		status = "▲ " + status
 	}
-	if len(m.Diagnostics) > 0 {
+	if len(m.Diagnostics) > 0 && !m.ScanProgress.Incomplete() {
 		status += fmt.Sprintf(" · %s (%d diagnostics; ? view all)", singleLine(m.Diagnostics[0]), len(m.Diagnostics))
 	}
 	status = lipgloss.NewStyle().Foreground(color).Render(status)

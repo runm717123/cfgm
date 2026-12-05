@@ -36,10 +36,10 @@ func TestScanLinkedUnknownDirectoryCyclesAndPermissions(t *testing.T) {
 			}
 		}
 	}
-	if !found || !final.Progress.Done || len(final.Diagnostics) == 0 {
+	if !found || !final.Progress.Done || !final.Progress.DirectoryLinkCycle || len(final.Diagnostics) == 0 {
 		t.Fatal(final)
 	}
-	if os.Geteuid() != 0 && !final.Progress.Incomplete {
-		t.Fatal("inaccessible directory did not report an incomplete scan")
+	if os.Geteuid() != 0 && final.Progress.UnreadableFolders != 1 {
+		t.Fatal("inaccessible directory was not reported", final)
 	}
 }
