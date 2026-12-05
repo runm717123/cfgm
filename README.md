@@ -143,7 +143,7 @@ If you already define `interactiveShellInit`, add only the `if ... end` block in
 
 In every example, the executable check avoids loading a missing or non-executable file. `shell-init` prints initialization code and `source` (Fish) or `eval` (Bash/Zsh) executes it in the current shell. Shell-local, unexported variables are outside cfgm's inherited snapshot.
 
-**After either setup option, restart your shell and launch `cfgm` by name.** Running `./cfgm` or an absolute executable path directly bypasses the shell function. The function uses the executable selected during initialization, even if an older cfgm is elsewhere on `PATH`. After moving or reinstalling that executable elsewhere, update your manual initialization path or rerun automatic setup from the new location.
+**After either setup option, restart your shell and launch `cfgm` by name.** Running `./cfgm` or an absolute executable path directly bypasses the shell function. The function uses the executable selected during initialization, even if an older cfgm is elsewhere on `PATH`. Restart your shell after upgrading cfgm to reload the function. After moving or reinstalling that executable elsewhere, update your manual initialization path or rerun automatic setup from the new location.
 
 The Environment Variables view should show **“Shell integration active.”** Without integration, Session edits affect only cfgm and its child processes, and Session saves say they affect cfgm only.
 

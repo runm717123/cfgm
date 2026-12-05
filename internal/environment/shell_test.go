@@ -117,3 +117,53 @@ func TestShellWrapperAppliesOnlySuccessfulRunsAndPreservesArguments(t *testing.T
 		}
 	}
 }
+
+func TestShellWrapperAppliesEditsToBookkeepingNames(t *testing.T) {
+	for _, shell := range []string{"bash", "zsh", "fish"} {
+		t.Run(shell, func(t *testing.T) {
+			executable, err := exec.LookPath(shell)
+			if err != nil {
+				t.Skip(shell + " is unavailable")
+			}
+			dir := t.TempDir()
+			tempFiles := filepath.Join(dir, "temp")
+			if err := os.Mkdir(tempFiles, 0700); err != nil {
+				t.Fatal(err)
+			}
+			value := "session value"
+			changes, err := Render(shell, map[string]*string{
+				"cfgm_session_file": &value,
+				"cfgm_status":       &value,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			binary := filepath.Join(dir, "cfgm")
+			stub := "#!/bin/sh\n" +
+				"if [ \"$1\" = env-script ]; then exit 0; fi\n" +
+				"printf '%s' " + quote("bash", changes) + " > \"$4\"\n"
+			if err := os.WriteFile(binary, []byte(stub), 0700); err != nil {
+				t.Fatal(err)
+			}
+			init, err := ShellInit(shell, binary)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := shellTestCommand(executable, shell, init+
+				"\ncfgm && printf '%s|%s' \"$cfgm_session_file\" \"$cfgm_status\"\n")
+			cmd.Dir = dir
+			cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + tempFiles, "PATH=" + os.Getenv("PATH")}
+			output, err := cmd.CombinedOutput()
+			if err != nil || string(output) != value+"|"+value {
+				t.Fatalf("launching shell did not receive edits: %v, %q", err, output)
+			}
+			entries, err := os.ReadDir(tempFiles)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(entries) != 0 {
+				t.Fatal("wrapper left a temporary file behind", entries)
+			}
+		})
+	}
+}
