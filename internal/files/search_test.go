@@ -105,3 +105,15 @@ func TestContentPreviewBalancesContextAtEndOfFile(t *testing.T) {
 		t.Fatalf("unexpected end-of-file preview: line %d, %q", page.FirstLine, page.Plain)
 	}
 }
+
+func TestContentPreviewTrimsCRLFAcrossReadChunks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	line := strings.Repeat("x", 4095)
+	if err := os.WriteFile(path, []byte(line+"\r\nneedle"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	page := PreviewLine(context.Background(), path, 2, 2)
+	if page.Status != Available || page.Plain != line+"\nneedle" {
+		t.Fatal("preview did not normalize the line ending across chunks")
+	}
+}

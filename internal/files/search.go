@@ -108,6 +108,7 @@ func PreviewLine(ctx context.Context, path string, line, height int) Page {
 }
 
 func readPreviewRow(ctx context.Context, reader *bufio.Reader, row []byte, lastRow bool) ([]byte, error) {
+	clipped := false
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -115,11 +116,15 @@ func readPreviewRow(ctx context.Context, reader *bufio.Reader, row []byte, lastR
 		chunk, err := reader.ReadSlice('\n')
 		if err == nil || err == io.EOF {
 			chunk = bytes.TrimSuffix(chunk, []byte("\n"))
-			chunk = bytes.TrimSuffix(chunk, []byte("\r"))
 		}
 		remaining := cap(row) - len(row)
+		clipped = clipped || len(chunk) > remaining
 		row = append(row, chunk[:min(len(chunk), remaining)]...)
 		if err != bufio.ErrBufferFull {
+			// CR and LF can arrive in different chunks.
+			if !clipped {
+				row = bytes.TrimSuffix(row, []byte("\r"))
+			}
 			return row, err
 		}
 		if lastRow && len(row) == cap(row) {
