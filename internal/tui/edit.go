@@ -18,7 +18,12 @@ type watchMsg struct {
 }
 
 func (m *Model) EditorCommand() *exec.Cmd {
-	command := files.EditorCommand(platform.Editor(m.editorGetenv), m.currentFile().Path)
+	return m.editorCommandForPath(m.currentFile().Path)
+}
+
+func (m *Model) editorCommandForPath(path string) *exec.Cmd {
+	editor := platform.Editor(m.editorGetenv)
+	command := files.EditorCommand(editor, path)
 	if m.Environment != nil {
 		command.Env = m.Environment.Environ()
 	}
