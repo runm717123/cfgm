@@ -4,7 +4,7 @@ See the [README](../README.md#installation) to install cfgm. This guide covers s
 
 ## Shell integration
 
-Before using cfgm to update your shell's environment variables, choose **one** of the two setup options below. Shell integration loads your persistent User variables and defines a `cfgm` shell function that applies Session edits to the launching shell after the app exits.
+Shell integration is optional. You can browse, search, and edit configuration files and use the Environment Variables view without it. Choose one setup option below to apply Session edits to the launching shell when cfgm exits successfully and to load saved User variables automatically in new shells.
 
 ### Automatic setup with `cfgm setup`
 
@@ -120,12 +120,10 @@ Narrow terminals show one pane at a time. Help can be opened while searching, pr
 
 ## Environment variables
 
-Complete [shell integration setup](#shell-integration) to apply Session edits to your launching shell and load persistent User variables in new shells.
-
-Press `Ctrl+T` to switch to **Environment Variables**. The three panels show scopes, variable names, and the selected variable's value and lifetime. Values are displayed directly.
+Press `Ctrl+T` to switch to **Environment Variables**. The three panels show scopes, variable names, and the selected variable's value and lifetime. Values are displayed directly. You can view variables and edit Session and User values without setting up shell integration.
 
 - **Session** starts with the exported environment inherited by cfgm. Edits affect editors launched from cfgm. With shell integration, they also apply to the launching shell when cfgm exits successfully.
-- **User** contains persistent variables managed by cfgm in `~/.config/cfgm/environment.json` (or `$XDG_CONFIG_HOME/cfgm/environment.json`). Shell integration loads them into new shells. Saving a user variable does not immediately change an already-running shell's session value.
+- **User** saves variables to `~/.config/cfgm/environment.json` (or `$XDG_CONFIG_HOME/cfgm/environment.json`) with or without shell integration. Integration loads them automatically in new shells. Saving a user variable does not immediately change an already-running shell's session value.
 - **System** shows `/etc/environment` assignments read-only, without shell expansion. It does not aggregate every system or shell startup file.
 - **All variables** shows each scope's entries separately. An inherited session value can also appear in User or System; cfgm does not infer its origin or merge equal names.
 

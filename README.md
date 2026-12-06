@@ -65,7 +65,7 @@ Press `/` to filter by name, `a` to add, `e` to edit, `d` to delete, or `c` to c
 
 ## Documentation
 
-- [Usage guide](docs/usage.md) covers shell setup, editor selection, search, troubleshooting, and updates.
+- [Usage guide](docs/usage.md) covers shell setup (for env manager edit feature), editor selection, search, troubleshooting, and updates.
 - [Discovery guide](docs/automatic-discovery.md) covers scan locations, matching rules, and personal configuration.
 - [Development guide](docs/development.md) covers building, validation, and source layout.
 
