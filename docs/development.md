@@ -22,6 +22,16 @@ Python 3 enables the Unix terminal-integration tests and measurement helper. It 
 
 The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests require exactly one Linux AMD64 archive and its checksum file, inspect the static ELF executable and archive contents, verify the checksum, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
 
+## Security review
+
+A GitHub webhook triggers advisory security reviews for non-draft pull requests
+from branches in this repository targeting `master`. The reviewer applies the
+[security policy](SECURITY.md) from the base revision and inspects the diff
+without running PR code. Findings may appear as inline comments but do not
+block merges. Binary, large, or unavailable diffs require manual review.
+
+Run the review automation tests with `python3 -B -m unittest discover -s scripts`.
+
 ## Source ownership
 
 | Location | Responsibility |
