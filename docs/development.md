@@ -22,6 +22,38 @@ Python 3 enables the Unix terminal-integration tests and measurement helper. It 
 
 The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests require exactly one Linux AMD64 archive and its checksum file, inspect the static ELF executable and archive contents, verify the checksum, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
 
+## Security review
+
+GitHub sends signed pull request events to the maintainer host when a PR is
+opened, reopened, updated with commits, marked ready, or retargeted. The host
+queues non-draft PRs from branches in this repository targeting `master` and
+posts one advisory review per base/head revision. Hermes uses the maintainer's
+existing ChatGPT/Codex sign-in; GitHub Actions does not need an OpenAI API key.
+The reviewer reads the [security policy](SECURITY.md) from the PR's base revision
+and inspects the diff as text, without checking out or running PR code. It does
+not approve or block merges. Supported findings appear as inline comments on
+changed lines, with an explanation and a suggested fix. The reviewer uses fixed
+comment text rather than publishing raw model output or credential values. The
+review flags findings that need maintainer follow-up when they cannot be safely
+posted inline. Binary, large, or unavailable diffs need manual review.
+
+To preview a review without posting, run `python3 scripts/security_review.py
+--pr 123`. For automation, install trusted copies of `security_webhook.py` and
+`security_review.py` together outside the checkout. Run the receiver with
+`--secret-file` pointing to a private file containing the same webhook secret
+configured on GitHub. Publish only the receiver's loopback port through the
+tunnel and configure GitHub to send JSON pull request events to `/github`.
+The host needs Python 3, an authenticated maintainer `gh` session, and Hermes.
+Update the installed copies deliberately; never run code supplied by a PR.
+
+On the current maintainer host, view details with
+`journalctl --user -u cfgm-security-webhook.service`. Redeliver failed events
+from GitHub if the host was offline, or run the trusted reviewer manually with
+`--publish --pr 123` if the host accepted the event but the review failed.
+Run the Python tests with `python3 -B -m unittest discover -s scripts`.
+Set `CFGM_TEST_HERMES=1` to also check the installed Hermes CLI and subscription
+with a harmless text diff, without posting to GitHub.
+
 ## Source ownership
 
 | Location | Responsibility |
