@@ -32,13 +32,6 @@ cancelled runs do not post. It reports check outcomes and links to the logs
 without copying them into the issue. This is automated test-based QA, not an AI
 or manual review of the app.
 
-Maintainers: install the GitHub App on the repository with **Issues: Read and
-write**. Create a `cfgm-qa` Actions environment restricted to the default branch,
-set its `CFGM_APP_CLIENT_ID` variable, and store the App's generated PEM private
-key as its `CFGM_APP_PRIVATE_KEY` secret. The OAuth client secret cannot replace
-the private key. Keep the environment branch restriction in place so other
-branches cannot access the publishing credential.
-
 ## Security review
 
 A GitHub webhook triggers advisory security reviews for non-draft pull requests
