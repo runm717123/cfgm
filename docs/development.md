@@ -22,6 +22,23 @@ Python 3 enables the Unix terminal-integration tests and measurement helper. It 
 
 The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests require exactly one Linux AMD64 archive and its checksum file, inspect the static ELF executable and archive contents, verify the checksum, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
 
+## Manual QA
+
+Run **Actions → cfgm QA → Run workflow** on the default branch. On Linux AMD64,
+the workflow runs the Go suite (including terminal and packaging tests) and
+`go vet` for static checks. A separate job uses the GitHub App to post one issue
+per completed run attempt, even when checks fail or setup is incomplete;
+cancelled runs do not post. It reports check outcomes and links to the logs
+without copying them into the issue. This is automated test-based QA, not an AI
+or manual review of the app.
+
+Maintainers: install the GitHub App on the repository with **Issues: Read and
+write**. Create a `cfgm-qa` Actions environment restricted to the default branch,
+set its `CFGM_APP_CLIENT_ID` variable, and store the App's generated PEM private
+key as its `CFGM_APP_PRIVATE_KEY` secret. The OAuth client secret cannot replace
+the private key. Keep the environment branch restriction in place so other
+branches cannot access the publishing credential.
+
 ## Security review
 
 A GitHub webhook triggers advisory security reviews for non-draft pull requests

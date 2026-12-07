@@ -1,0 +1,120 @@
+name: cfgm QA
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  qa:
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    # Give timed-out steps room to fail before the job itself is cancelled.
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    outputs:
+      allowed: ${{ steps.ref.outputs.allowed }}
+      tests: ${{ steps.tests.outcome }}
+      vet: ${{ steps.vet.outcome }}
+
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the default branch ref exactly
+        id: ref
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" ]; then
+            printf 'allowed=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.ref.outputs.allowed == 'true'
+        timeout-minutes: 4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        if: steps.ref.outputs.allowed == 'true'
+        timeout-minutes: 5
+        with:
+          go-version-file: go.mod
+
+      - name: Prepare shell and terminal test dependencies
+        id: prerequisites
+        if: steps.ref.outputs.allowed == 'true'
+        timeout-minutes: 5
+        run: |
+          if ! command -v fish >/dev/null || ! command -v zsh >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends fish zsh
+          fi
+          for dependency in bash fish zsh python3; do
+            command -v "$dependency"
+          done
+
+      - name: Run Go tests, including terminal and packaging integration
+        id: tests
+        if: ${{ !cancelled() && steps.prerequisites.outcome == 'success' }}
+        timeout-minutes: 12
+        run: go test -count=1 ./...
+
+      - name: Run go vet
+        id: vet
+        if: ${{ !cancelled() && steps.prerequisites.outcome == 'success' }}
+        timeout-minutes: 4
+        run: go vet ./...
+
+  publish:
+    needs: qa
+    if: ${{ !cancelled() && needs.qa.outputs.allowed == 'true' && (needs.qa.result == 'success' || needs.qa.result == 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: cfgm-qa
+    steps:
+      # The publisher does not check out or execute the code under test.
+      - name: Create repository-scoped issue token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.CFGM_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CFGM_APP_PRIVATE_KEY }}
+          permission-issues: write
+
+      - name: Publish and verify the QA issue
+        id: publish-issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          QA_RESULT: ${{ needs.qa.result }}
+          QA_TESTS: ${{ needs.qa.outputs.tests }}
+          QA_VET: ${{ needs.qa.outputs.vet }}
+        run: |
+          : "${GH_TOKEN:?Missing GitHub App token}" "${APP_SLUG:?Missing GitHub App slug}"
+          verdict=Incomplete
+          if [[ "$QA_TESTS" == failure || "$QA_VET" == failure ]]; then
+            verdict=Failed
+          elif [[ "$QA_RESULT:$QA_TESTS:$QA_VET" == success:success:success ]]; then
+            verdict=Passed
+          fi
+
+          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          run_url="$repo_url/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          body=$(printf 'Commit: %s\n\n- Tests: %s\n- Vet: %s\n\n[Workflow run and logs](%s)\n' \
+            "$GITHUB_SHA" "${QA_TESTS:-skipped}" "${QA_VET:-skipped}" "$run_url")
+          issue_number=$(gh api --method POST "repos/$GITHUB_REPOSITORY/issues" \
+            -f "title=cfgm QA: $verdict" -f "body=$body" --jq .number)
+          if [[ ! "$issue_number" =~ ^[1-9][0-9]*$ ]]; then
+            printf 'GitHub did not return an issue number.\n' >&2
+            exit 1
+          fi
+          author=$(gh api --method GET "repos/$GITHUB_REPOSITORY/issues/$issue_number" --jq .user.login)
+          if [[ "$author" != "${APP_SLUG}[bot]" ]]; then
+            printf 'Issue #%s has an unexpected author.\n' "$issue_number" >&2
+            exit 1
+          fi
+          printf 'QA issue: %s/issues/%s\n' "$repo_url" "$issue_number" >> "$GITHUB_STEP_SUMMARY"
