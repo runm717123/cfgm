@@ -9,6 +9,7 @@ vendor/
 coverage/
 *.log
 .env*
+*.private-key.pem
 .DS_Store
 Thumbs.db
 *.tmp
