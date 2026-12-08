@@ -18,20 +18,61 @@ jobs:
         env:
           QA_URL: ${{ secrets.CFGM_QA_URL }}
         run: |
-          : "${QA_URL:?Set the QA service URL}"
-          oidc_response=$(curl --disable --silent --show-error --fail --proto '=https' --max-time 15 \
-            --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=cfgm-manual-qa")
-          oidc_token=$(jq --exit-status --raw-output '.value | strings | select(length > 0)' <<< "$oidc_response")
-          printf '::add-mask::%s\n' "$oidc_token"
-          if ! status=$(curl --disable --silent --fail --proto '=https' \
-              --max-time 15 --retry 2 --retry-max-time 30 --request POST \
-              --oauth2-bearer "$oidc_token" --output /dev/null --write-out '%{http_code}' -- "$QA_URL"); then
-            printf 'QA service request failed (HTTP %s).\n' "${status:-000}" >&2
-            exit 1
-          fi
-          case "$status" in
-            202) printf 'The server accepted the QA job.\n' >> "$GITHUB_STEP_SUMMARY" ;;
-            200) printf 'The server already accepted this QA job.\n' >> "$GITHUB_STEP_SUMMARY" ;;
-            *) printf 'Unexpected QA service status: %s\n' "$status" >&2; exit 1 ;;
-          esac
+          python3 - <<'PY'
+          import http.client
+          import json
+          import os
+          import time
+          from urllib.parse import urlsplit, urlunsplit
+
+          def request(url, method, token, extra_query=""):
+              target = urlsplit(url)
+              if target.scheme != "https" or not target.hostname or target.username is not None:
+                  raise ValueError("Expected an HTTPS URL without user information")
+              query = "&".join(filter(None, (target.query, extra_query)))
+              path = urlunsplit(("", "", target.path or "/", query, ""))
+              # Keep credentials in this process and do not follow redirects.
+              conn = http.client.HTTPSConnection(target.hostname, target.port, timeout=10)
+              try:
+                  conn.request(method, path, headers={"Authorization": f"Bearer {token}"})
+                  with conn.getresponse() as response:
+                      data = json.load(response) if method == "GET" and response.status == 200 else None
+                      return response.status, data
+              finally:
+                  conn.close()
+
+          qa_url = os.getenv("QA_URL")
+          if not qa_url:
+              raise SystemExit("Set the QA service URL.")
+
+          try:
+              status, data = request(
+                  os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"], "GET",
+                  os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"], "audience=cfgm-manual-qa",
+              )
+              if status != 200:
+                  raise SystemExit(f"GitHub OIDC token request failed (HTTP {status}).")
+              oidc_token = data["value"]
+              if not isinstance(oidc_token, str) or not oidc_token:
+                  raise ValueError("Missing identity token")
+          except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError):
+              raise SystemExit("Could not obtain a GitHub OIDC token.") from None
+
+          for attempt in range(3):
+              try:
+                  status, _ = request(qa_url, "POST", oidc_token)
+              except (OSError, http.client.HTTPException):
+                  status = 0
+              except ValueError:
+                  raise SystemExit("The QA service URL is invalid.") from None
+              if attempt == 2 or status not in (0, 408, 429, 500, 502, 503, 504):
+                  break
+              time.sleep(attempt + 1)
+
+          if status not in (200, 202):
+              raise SystemExit(f"QA service request failed (HTTP {status:03d}).")
+          message = ("The server accepted the QA job." if status == 202
+                     else "The server already accepted this QA job.")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(message + "\n")
+          PY
