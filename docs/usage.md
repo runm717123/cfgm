@@ -158,9 +158,11 @@ Previews refresh after editor saves and external changes to the selected file. U
 
 For bugs, [open an issue](https://github.com/runm717123/cfgm/issues) with your `cfgm --version` output, Linux distribution, CPU architecture, and steps to reproduce the problem.
 
-## Update or uninstall
+## Upgrade or uninstall
 
-To update, download a newer release, verify its checksum, and repeat the [installation steps](../README.md#installation) to replace the executable.
+Run `cfgm upgrade` to check for a newer stable release. On Linux x86_64, the command verifies the release archive's checksum and replaces the release binary at `~/.local/bin/cfgm` in place. Run it as your regular user.
+
+If your installed version predates `cfgm upgrade`, rerun the curl installer from the [installation steps](../README.md#installation). You can also download a newer archive, verify its checksum, and repeat the manual installation steps.
 
 To uninstall the executable installed by this guide:
 

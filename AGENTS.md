@@ -37,6 +37,7 @@ Read the matching reference before working in an area:
 - **Environment or shell changes:** [user behavior](README.md#environment-variables)
   and [implementation and test requirements](docs/development.md#environment-variables).
 - **Integration or packaging tests:** [validation details](docs/development.md#validation-details).
+- **Security review:** [review scope](docs/SECURITY.md) and [automation](docs/development.md#security-review).
 - **Performance measurements:** [fixture commands and reporting](docs/development.md#performance-measurements).
 - **Packaging, publishing, or recovering releases:** [release procedure](docs/how-to-release.md)
   and [release implementation](docs/development.md#release-implementation).

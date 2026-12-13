@@ -20,7 +20,17 @@ Python 3 enables the Unix terminal-integration tests and measurement helper. It 
 
 ## Validation details
 
-The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests require exactly one Linux AMD64 archive and its checksum file, inspect the static ELF executable and archive contents, verify the checksum, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
+The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests check the Linux AMD64 archive, checksum, and installer assets. They inspect the static ELF executable and archive contents, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. The installer tests serve release assets from a local fixture to exercise installation and verify that download or checksum failures preserve an existing binary. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
+
+## Security review
+
+A GitHub webhook triggers advisory security reviews for non-draft pull requests
+from branches in this repository targeting `master`. The reviewer applies the
+[security policy](SECURITY.md) from the base revision and inspects the diff
+without running PR code. Findings may appear as inline comments but do not
+block merges. Binary, large, or unavailable diffs require manual review.
+
+Run the review automation tests with `python3 -B -m unittest discover -s scripts`.
 
 ## Source ownership
 
@@ -34,12 +44,13 @@ The suite includes catalog persistence, discovery, previews, search, editor hand
 | [internal/tui](../internal/tui) | Models, views, keyboard flows, and asynchronous UI updates |
 | [internal/platform](../internal/platform) | Platform facade and native adapters |
 | [config.yml](../config.yml), [defaults.go](../defaults.go) | Bundled cfgm definition and its build-time embedding |
-| [scripts/release.sh](../scripts/release.sh), [scripts/release_test.go](../scripts/release_test.go) | Linux packaging and archive/install verification |
+| [installations](../installations/) | Curl installer, self-upgrade implementation, and installation tests |
+| [scripts/release.sh](../scripts/release.sh) | Linux release packaging |
 | [.github/workflows/release.yml](../.github/workflows/release.yml) | Version-tag release pipeline |
 
 ## Platform boundaries
 
-Native implementations and fixtures belong in `internal/platform/linux/`, `windows/`, `macos/`, or shared `unix/`. The facade's `select_<GOOS>.go` files only select adapters; keep native filesystem, path, and editor policies in those adapters.
+Native application adapters and fixtures belong in `internal/platform/linux/`, `windows/`, `macos/`, or shared `unix/`. The facade's `select_<GOOS>.go` files only select adapters; keep native filesystem, path, and editor policies in those adapters. Platform-specific installer and updater code lives in `installations/`.
 
 macOS source files use Go's `_darwin.go` suffix inside the `macos/` directory. Portable Windows pathname grammar lives in `internal/platform/windows/pathsyntax/` and imports no native APIs. Shared catalog, discovery, and TUI code stays independent of runtime OS branches. Native CLI fixtures live under `cmd/cfgm/unix/` and `cmd/cfgm/windows/`.
 
@@ -87,5 +98,9 @@ Record the OS, architecture, toolchain, fixtures, and observed results. Existing
 When packaging, publishing, or recovering a release, follow [How to release cfgm](how-to-release.md). That guide owns the step-by-step commands, version selection, GitHub prerequisites, download verification, prereleases, and failure recovery.
 
 Builds disable CGO and use the baseline AMD64 instruction set. They set `main.version`, trim source paths and debug data, and normalize archive timestamps and ownership. Embedded discovery defaults allow installation without the source checkout. Release archives target Linux AMD64 only; other architectures, operating systems, and package-manager publishing are deferred.
+
+The packaging script copies [install.sh](../installations/install.sh) into the release assets. The public command fetches it from the latest stable GitHub release. The installer reads the tag and archive name from that release's checksum file, then downloads the archive by tag so a new publication cannot mix files from different releases.
+
+`cfgm upgrade` delegates to the `installations` package. It compares the embedded version with the stable release before downloading the archive. The Linux implementation verifies the running executable is the user installation and replaces it by renaming a staged file in the same directory.
 
 Keep `README.md`, `LICENSE`, and the consumer discovery guide in release archives when modifying packaging. Default output under `build/` is ignored by Git. The packaging script's optional second argument selects a fresh destination outside that default.

@@ -50,6 +50,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
-          gh release upload "$RELEASE_TAG" \
-            "build/release/$RELEASE_TAG/cfgm_${RELEASE_TAG}_linux_amd64.tar.gz" \
-            "build/release/$RELEASE_TAG/SHA256SUMS"
+          asset_dir="build/release/$RELEASE_TAG"
+          assets=("$asset_dir/cfgm_${RELEASE_TAG}_linux_amd64.tar.gz" "$asset_dir/SHA256SUMS")
+          # Older release tags package only the archive and checksum.
+          if [[ -f "$asset_dir/install.sh" ]]; then
+            assets+=("$asset_dir/install.sh")
+          fi
+          gh release upload "$RELEASE_TAG" "${assets[@]}"

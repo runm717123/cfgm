@@ -1,9 +1,10 @@
 <!--
 Sync Impact Report
-Version change: unratified scaffold → 1.0.0 (initial adoption)
-Principles added: Readability First, Maintainable Design, Behavior-Based Testing,
-Regression Verification, and Compatibility
-Sections added: Core Principles, Engineering Standards, Review and Verification, and Governance
+Version change: 1.0.0 → 1.1.0
+Sections amended: Engineering Standards and Review and Verification
+Rationale: keep maintainer-only setup out of public materials and avoid
+standalone tests for CI workflow files.
+Transition: check open changes against these rules before merge.
 Sections removed: None
 Follow-up TODOs: None
 -->
@@ -49,12 +50,21 @@ Changed files MUST follow the project's configured formatting, linting, and type
 where applicable. Refactoring MUST preserve behavior. Changes to setup, commands, configuration, or
 public contracts MUST update the affected documentation in the same change.
 
+Public documentation and pull request descriptions MUST describe only
+contributor-visible behavior and validation. They MUST NOT include private
+maintainer setup, including credential values or names, account configuration,
+private endpoints, or deployment details. Keep those instructions in a private
+maintainer runbook. Workflow files MAY reference the credentials by name when
+required to run, but MUST NOT contain their values.
+
 ## Review and Verification
 
 Before merge, authors MUST run the tests and configured checks relevant to the change and record the
 results in the change record. If a check cannot run, the record MUST explain the blocker and list
 the verification performed. Reviewers MUST check that the implementation is readable, that coverage
 matches the affected behavior, and that any compatibility impact is documented.
+
+Do not add standalone tests for CI workflow files.
 
 ## Governance
 
@@ -69,4 +79,4 @@ major bump. New principles or materially expanded requirements require a minor b
 that leave obligations intact require a patch bump. Each amendment MUST update the version and
 last-amended date and preserve the original ratification date.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-11-24
+**Version**: 1.1.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-12-08
