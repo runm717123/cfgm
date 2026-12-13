@@ -31,8 +31,19 @@ func TestLinuxRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(assets) != 2 || assets[0].Name() != "SHA256SUMS" || assets[1].Name() != name {
-		t.Fatalf("expected only the AMD64 archive and SHA256SUMS, got %v", assets)
+	if len(assets) != 3 || assets[0].Name() != "SHA256SUMS" || assets[1].Name() != name || assets[2].Name() != "install.sh" {
+		t.Fatalf("expected the AMD64 archive, SHA256SUMS, and install.sh, got %v", assets)
+	}
+	installer, err := os.ReadFile(filepath.Join(output, "install.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := os.ReadFile("../installations/install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(installer, source) {
+		t.Fatal("release installer differs from the repository installer")
 	}
 
 	checksums, err := os.ReadFile(filepath.Join(output, "SHA256SUMS"))
