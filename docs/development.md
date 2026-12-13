@@ -20,7 +20,7 @@ Python 3 enables the Unix terminal-integration tests and measurement helper. It 
 
 ## Validation details
 
-The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests require exactly one Linux AMD64 archive and its checksum file, inspect the static ELF executable and archive contents, verify the checksum, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
+The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests check the Linux AMD64 archive, checksum, and installer assets. They inspect the static ELF executable and archive contents, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. The installer tests serve release assets from a local fixture to exercise installation and verify that download or checksum failures preserve an existing binary. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
 
 ## Security review
 
@@ -44,7 +44,7 @@ Run the review automation tests with `python3 -B -m unittest discover -s scripts
 | [internal/tui](../internal/tui) | Models, views, keyboard flows, and asynchronous UI updates |
 | [internal/platform](../internal/platform) | Platform facade and native adapters |
 | [config.yml](../config.yml), [defaults.go](../defaults.go) | Bundled cfgm definition and its build-time embedding |
-| [scripts/release.sh](../scripts/release.sh), [scripts/release_test.go](../scripts/release_test.go) | Linux packaging and archive/install verification |
+| [scripts/release.sh](../scripts/release.sh), [scripts/install.sh](../scripts/install.sh) | Linux packaging and the curl installer |
 | [.github/workflows/release.yml](../.github/workflows/release.yml) | Version-tag release pipeline |
 
 ## Platform boundaries
@@ -97,5 +97,7 @@ Record the OS, architecture, toolchain, fixtures, and observed results. Existing
 When packaging, publishing, or recovering a release, follow [How to release cfgm](how-to-release.md). That guide owns the step-by-step commands, version selection, GitHub prerequisites, download verification, prereleases, and failure recovery.
 
 Builds disable CGO and use the baseline AMD64 instruction set. They set `main.version`, trim source paths and debug data, and normalize archive timestamps and ownership. Embedded discovery defaults allow installation without the source checkout. Release archives target Linux AMD64 only; other architectures, operating systems, and package-manager publishing are deferred.
+
+The release workflow uploads `install.sh` as a separate asset. The public command fetches it from the latest stable GitHub release. The installer reads the tag and archive name from that release's checksum file, then downloads the archive by tag so a new publication cannot mix files from different releases.
 
 Keep `README.md`, `LICENSE`, and the consumer discovery guide in release archives when modifying packaging. Default output under `build/` is ignored by Git. The packaging script's optional second argument selects a fresh destination outside that default.

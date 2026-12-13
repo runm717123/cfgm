@@ -160,7 +160,7 @@ For bugs, [open an issue](https://github.com/runm717123/cfgm/issues) with your `
 
 ## Update or uninstall
 
-To update, download a newer release, verify its checksum, and repeat the [installation steps](../README.md#installation) to replace the executable.
+To update, rerun the curl installer from the [installation steps](../README.md#installation). For a manual update, download a newer archive, verify its checksum, and repeat the manual installation steps.
 
 To uninstall the executable installed by this guide:
 

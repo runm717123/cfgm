@@ -23,7 +23,7 @@ git status --short
 git diff --stat
 ```
 
-For the first release, ensure the commit includes the [release workflow](../.github/workflows/release.yml), [packaging script](../scripts/release.sh), [packaging tests](../scripts/release_test.go), [workflow regression tests](../scripts/release_workflow_test.go), CLI version support, `README.md`, `AGENTS.md`, `LICENSE`, and the relevant documentation. Include all intended application changes as well.
+For the first release, ensure the commit includes the [release workflow](../.github/workflows/release.yml), [packaging script](../scripts/release.sh), [installer](../scripts/install.sh), CLI version support, `README.md`, `AGENTS.md`, `LICENSE`, and the relevant tests and documentation. Include all intended application changes as well.
 
 The workflow builds the **tagged commit**. Uncommitted files are excluded. Continue after the intended release changes are committed; keep unrelated work out of the release commit.
 
@@ -60,11 +60,12 @@ bash scripts/release.sh "$release_tag" "$package_dir/assets"
 
 The checksum should report `OK`, and the binary should print `cfgm v0.1.0` for the example version. Packaging locally does not create a Git tag or publish anything. The script requires a destination that does not already exist; the `assets` subdirectory above satisfies that requirement.
 
-The release has two application assets:
+The release includes these three assets.
 
 ```text
 cfgm_v0.1.0_linux_amd64.tar.gz
 SHA256SUMS
+install.sh
 ```
 
 The archive contains `cfgm`, `README.md`, `LICENSE`, and `docs/automatic-discovery.md`.
@@ -83,7 +84,7 @@ The automatic upload after publication requires mutable releases. GitHub's [immu
 
 ## 4. Create and publish the release on GitHub
 
-1. Open [GitHub Releases](https://github.com/runm717123/cfg-dev/releases) and click **Draft a new release**.
+1. Open [GitHub Releases](https://github.com/runm717123/cfgm/releases) and click **Draft a new release**.
 2. In **Choose a tag**, enter your version, for example `v0.1.0`, and choose to create that tag on publish. Choose a new, unused version for each release.
 3. Set **Target** to the branch or commit containing the validated changes, including this updated workflow. If you select an existing tag instead, confirm that it points to the intended release commit; changing Target does not move an existing tag.
 4. Enter the release title and notes. You can use GitHub's **Generate release notes** button.
@@ -94,9 +95,9 @@ Saving a draft or pushing a tag alone does not start this workflow. The release 
 
 ## 5. Check the workflow and published download
 
-Open the repository's [Actions page](https://github.com/runm717123/cfg-dev/actions) and find the **Linux AMD64 release** run for your release. It checks out the release tag, runs the tests and `go vet`, builds the AMD64 archive, and uploads it with `SHA256SUMS` to your existing release.
+Open the repository's [Actions page](https://github.com/runm717123/cfgm/actions) and find the **Linux AMD64 release** run for your release. It checks out the release tag, runs the tests and `go vet`, builds the AMD64 archive, and uploads it with `SHA256SUMS` and `install.sh` to your existing release.
 
-After the run succeeds, open [GitHub Releases](https://github.com/runm717123/cfg-dev/releases) and confirm your version has both application assets listed above. Download those two files into an empty directory. GitHub's automatically generated **Source code** archives contain the source; choose `cfgm_<version>_linux_amd64.tar.gz` for the executable.
+After the run succeeds, open [GitHub Releases](https://github.com/runm717123/cfgm/releases) and confirm your version has the three application assets listed above. For the manual check, download the AMD64 archive and `SHA256SUMS` into an empty directory. GitHub's automatically generated **Source code** archives contain the source; choose `cfgm_<version>_linux_amd64.tar.gz` for the executable.
 
 On Linux AMD64, open a terminal in the download directory. Set `release_tag` to the version you downloaded, replacing `v0.1.0` below with the actual release tag, then verify the published download:
 
@@ -109,11 +110,13 @@ sha256sum --check SHA256SUMS &&
 
 The printed version must match the tag. Run the extracted `./cfgm` in an interactive terminal and check browsing, search, and editor handoff before announcing the release.
 
+For a stable release marked **Latest**, also run the [README curl command](../README.md#installation) from a regular Linux AMD64 test account and check `~/.local/bin/cfgm --version`. The curl command follows the repository's Latest release, so use the manual check above for prereleases.
+
 If you use an authenticated GitHub CLI, these commands also help inspect the result:
 
 ```sh
-gh run list --repo runm717123/cfg-dev --workflow release.yml
-gh release view "$release_tag" --repo runm717123/cfg-dev
+gh run list --repo runm717123/cfgm --workflow release.yml
+gh release view "$release_tag" --repo runm717123/cfgm
 ```
 
 ## Prereleases
@@ -130,7 +133,7 @@ For a release such as `v1.0.0` that was already published before this workflow u
 4. Click **Run workflow** and wait for the new run to succeed.
 5. Open the existing release and confirm that `cfgm_v1.0.0_linux_amd64.tar.gz` and `SHA256SUMS` are attached. Download them and follow step 5 above, setting `release_tag=v1.0.0` for verification.
 
-This runs the updated workflow while building the source at the supplied tag. The existing tag must contain `scripts/release.sh` and the application source. Keep the release and tag in place; rerunning an old failed workflow run uses its original workflow definition and will still attempt to create a duplicate release.
+This runs the updated workflow while building the source at the supplied tag. The existing tag must contain `scripts/release.sh` and the application source. Tags that package the installer also get `install.sh`. Keep the release and tag in place; rerunning an old failed workflow run uses its original workflow definition and will still attempt to create a duplicate release.
 
 ## If a release fails
 

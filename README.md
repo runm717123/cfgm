@@ -12,9 +12,17 @@ cfgm discovers configuration files in your user directories and groups them by a
 
 ## Installation
 
-### Platform availability
+cfgm releases target **Linux AMD64 (`x86_64`)**. Run the installer in a terminal.
 
-Releases target **Linux AMD64 (`x86_64`)**. Use an interactive terminal and check your architecture with `uname -m`. Linux ARM64, macOS, and Windows support is deferred.
+```sh
+curl -fsSL https://github.com/runm717123/cfgm/releases/latest/download/install.sh | bash
+```
+
+The installer verifies the latest stable release's archive and installs the executable at `~/.local/bin/cfgm` without `sudo`. Follow the printed instructions if you need to add that directory to your `PATH`. Then run `cfgm --version` to check the installation and `cfgm` to open the app.
+
+### Manual installation
+
+Use `uname -m` to check for `x86_64`. Linux ARM64, macOS, and Windows support is deferred.
 
 1. Download `cfgm_<version>_linux_amd64.tar.gz` and `SHA256SUMS` from the same [release](https://github.com/runm717123/cfgm/releases) into an empty directory.
 2. In the download directory, run the commands below. Replace `v1.0.1` with the version you downloaded.
