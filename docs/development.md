@@ -100,4 +100,6 @@ Builds disable CGO and use the baseline AMD64 instruction set. They set `main.ve
 
 The release workflow uploads `install.sh` as a separate asset. The public command fetches it from the latest stable GitHub release. The installer reads the tag and archive name from that release's checksum file, then downloads the archive by tag so a new publication cannot mix files from different releases.
 
+`cfgm upgrade` uses the same checksum and archive assets. It compares the embedded version with the stable release before downloading the archive. The Linux adapter verifies the running executable is the user installation and replaces it by renaming a staged file in the same directory.
+
 Keep `README.md`, `LICENSE`, and the consumer discovery guide in release archives when modifying packaging. Default output under `build/` is ignored by Git. The packaging script's optional second argument selects a fresh destination outside that default.

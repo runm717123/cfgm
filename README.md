@@ -20,6 +20,8 @@ curl -fsSL https://github.com/runm717123/cfgm/releases/latest/download/install.s
 
 The installer verifies the latest stable release's archive and installs the executable at `~/.local/bin/cfgm` without `sudo`. Follow the printed instructions if you need to add that directory to your `PATH`. Then run `cfgm --version` to check the installation and `cfgm` to open the app.
 
+Run `cfgm upgrade` to check for and install a newer stable release.
+
 ### Manual installation
 
 Use `uname -m` to check for `x86_64`. Linux ARM64, macOS, and Windows support is deferred.

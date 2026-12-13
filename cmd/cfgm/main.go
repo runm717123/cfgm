@@ -28,8 +28,11 @@ func run(args []string, getenv func(string) string, input io.Reader, output io.W
 		return err
 	}
 	if len(args) > 0 {
-		if args[0] == "setup" {
+		switch args[0] {
+		case "setup":
 			return setupCommand(args[1:], getenv, input, output)
+		case "upgrade":
+			return upgradeCommand(args[1:], getenv, output)
 		}
 		return shellCommand(args, getenv, output)
 	}

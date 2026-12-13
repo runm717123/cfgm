@@ -22,7 +22,7 @@ func configureEnvironment(m *tui.Model, path string) {
 
 func shellCommand(args []string, getenv func(string) string, output io.Writer) error {
 	if len(args) != 2 || (args[0] != "shell-init" && args[0] != "env-script") {
-		return fmt.Errorf("usage: cfgm [--version] | setup [--shell bash|zsh|fish] [--yes] [--dry-run] | shell-init bash|zsh|fish | env-script bash|zsh|fish")
+		return fmt.Errorf("usage: cfgm [--version] | upgrade | setup [--shell bash|zsh|fish] [--yes] [--dry-run] | shell-init bash|zsh|fish | env-script bash|zsh|fish")
 	}
 	if err := environment.CheckShell(args[1]); err != nil {
 		return err
