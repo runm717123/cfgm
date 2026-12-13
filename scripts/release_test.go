@@ -38,7 +38,7 @@ func TestLinuxRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := os.ReadFile("install.sh")
+	source, err := os.ReadFile("../installations/install.sh")
 	if err != nil {
 		t.Fatal(err)
 	}

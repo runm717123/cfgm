@@ -44,12 +44,13 @@ Run the review automation tests with `python3 -B -m unittest discover -s scripts
 | [internal/tui](../internal/tui) | Models, views, keyboard flows, and asynchronous UI updates |
 | [internal/platform](../internal/platform) | Platform facade and native adapters |
 | [config.yml](../config.yml), [defaults.go](../defaults.go) | Bundled cfgm definition and its build-time embedding |
-| [scripts/release.sh](../scripts/release.sh), [scripts/install.sh](../scripts/install.sh) | Linux packaging and the curl installer |
+| [installations](../installations/) | Curl installer, self-upgrade implementation, and installation tests |
+| [scripts/release.sh](../scripts/release.sh) | Linux release packaging |
 | [.github/workflows/release.yml](../.github/workflows/release.yml) | Version-tag release pipeline |
 
 ## Platform boundaries
 
-Native implementations and fixtures belong in `internal/platform/linux/`, `windows/`, `macos/`, or shared `unix/`. The facade's `select_<GOOS>.go` files only select adapters; keep native filesystem, path, and editor policies in those adapters.
+Native application adapters and fixtures belong in `internal/platform/linux/`, `windows/`, `macos/`, or shared `unix/`. The facade's `select_<GOOS>.go` files only select adapters; keep native filesystem, path, and editor policies in those adapters. Platform-specific installer and updater code lives in `installations/`.
 
 macOS source files use Go's `_darwin.go` suffix inside the `macos/` directory. Portable Windows pathname grammar lives in `internal/platform/windows/pathsyntax/` and imports no native APIs. Shared catalog, discovery, and TUI code stays independent of runtime OS branches. Native CLI fixtures live under `cmd/cfgm/unix/` and `cmd/cfgm/windows/`.
 
@@ -98,8 +99,8 @@ When packaging, publishing, or recovering a release, follow [How to release cfgm
 
 Builds disable CGO and use the baseline AMD64 instruction set. They set `main.version`, trim source paths and debug data, and normalize archive timestamps and ownership. Embedded discovery defaults allow installation without the source checkout. Release archives target Linux AMD64 only; other architectures, operating systems, and package-manager publishing are deferred.
 
-The release workflow uploads `install.sh` as a separate asset. The public command fetches it from the latest stable GitHub release. The installer reads the tag and archive name from that release's checksum file, then downloads the archive by tag so a new publication cannot mix files from different releases.
+The packaging script copies [install.sh](../installations/install.sh) into the release assets. The public command fetches it from the latest stable GitHub release. The installer reads the tag and archive name from that release's checksum file, then downloads the archive by tag so a new publication cannot mix files from different releases.
 
-`cfgm upgrade` uses the same checksum and archive assets. It compares the embedded version with the stable release before downloading the archive. The Linux adapter verifies the running executable is the user installation and replaces it by renaming a staged file in the same directory.
+`cfgm upgrade` delegates to the `installations` package. It compares the embedded version with the stable release before downloading the archive. The Linux implementation verifies the running executable is the user installation and replaces it by renaming a staged file in the same directory.
 
 Keep `README.md`, `LICENSE`, and the consumer discovery guide in release archives when modifying packaging. Default output under `build/` is ignored by Git. The packaging script's optional second argument selects a fresh destination outside that default.

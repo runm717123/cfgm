@@ -1,4 +1,4 @@
-package main
+package installations_test
 
 import (
 	"archive/tar"
@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"cfgm/installations"
 )
 
 func TestUpgradeCommand(t *testing.T) {
@@ -23,7 +25,7 @@ func TestUpgradeCommand(t *testing.T) {
 	const latest = "v1.2.10"
 	const archiveName = "cfgm_" + latest + "_linux_amd64.tar.gz"
 	built := filepath.Join(t.TempDir(), "cfgm")
-	build := exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-ldflags", "-X main.version="+latest, "-o", built, ".")
+	build := exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-ldflags", "-X main.version="+latest, "-o", built, "../cmd/cfgm")
 	if log, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build release binary: %v\n%s", err, log)
 	}
@@ -147,8 +149,8 @@ func TestRunInstalledUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	http.DefaultTransport = upgradeFixtureTransport{endpoint: endpoint, transport: http.DefaultTransport}
-	version = os.Getenv("CFGM_TEST_VERSION")
-	if err := run([]string{"upgrade"}, os.Getenv, nil, os.Stdout); err != nil {
+	version := os.Getenv("CFGM_TEST_VERSION")
+	if err := installations.Upgrade(nil, version, os.Getenv, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

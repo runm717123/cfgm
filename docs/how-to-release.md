@@ -23,7 +23,7 @@ git status --short
 git diff --stat
 ```
 
-For the first release, ensure the commit includes the [release workflow](../.github/workflows/release.yml), [packaging script](../scripts/release.sh), [installer](../scripts/install.sh), CLI version support, `README.md`, `AGENTS.md`, `LICENSE`, and the relevant tests and documentation. Include all intended application changes as well.
+For the first release, ensure the commit includes the [release workflow](../.github/workflows/release.yml), [packaging script](../scripts/release.sh), [installer and upgrader](../installations/), CLI version support, `README.md`, `AGENTS.md`, `LICENSE`, and the relevant tests and documentation. Include all intended application changes as well.
 
 The workflow builds the **tagged commit**. Uncommitted files are excluded. Continue after the intended release changes are committed; keep unrelated work out of the release commit.
 

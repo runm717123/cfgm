@@ -1,4 +1,4 @@
-package main
+package installations
 
 import (
 	"archive/tar"
@@ -14,8 +14,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"cfgm/internal/platform/linux"
 )
 
 const releaseURL = "https://github.com/runm717123/cfgm/releases"
@@ -53,7 +51,8 @@ func (v releaseVersion) newerThan(current releaseVersion) bool {
 	return !v.prerelease && current.prerelease
 }
 
-func upgradeCommand(args []string, getenv func(string) string, output io.Writer) error {
+// Upgrade checks for a newer stable release and installs it in place.
+func Upgrade(args []string, version string, getenv func(string) string, output io.Writer) error {
 	if len(args) != 0 {
 		return fmt.Errorf("usage: cfgm upgrade")
 	}
@@ -61,7 +60,7 @@ func upgradeCommand(args []string, getenv func(string) string, output io.Writer)
 	if !ok {
 		return fmt.Errorf("upgrade requires a cfgm release build. Use the curl installer to install one")
 	}
-	target, running, err := linux.UpgradeTarget(getenv("HOME"))
+	target, running, err := upgradeTarget(getenv("HOME"))
 	if err != nil {
 		return err
 	}
@@ -165,7 +164,7 @@ func installReleaseBinary(archive []byte, target string, running os.FileInfo) er
 			if header.Typeflag != tar.TypeReg || header.Size <= 0 || header.Mode&0111 == 0 {
 				return fmt.Errorf("release archive has an invalid cfgm executable")
 			}
-			return linux.ReplaceExecutable(target, running, files)
+			return replaceExecutable(target, running, files)
 		}
 	}
 }

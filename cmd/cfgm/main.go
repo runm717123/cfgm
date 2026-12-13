@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"cfgm/installations"
 	"cfgm/internal/catalog"
 	"cfgm/internal/discovery"
 	"cfgm/internal/platform"
@@ -32,7 +33,7 @@ func run(args []string, getenv func(string) string, input io.Reader, output io.W
 		case "setup":
 			return setupCommand(args[1:], getenv, input, output)
 		case "upgrade":
-			return upgradeCommand(args[1:], getenv, output)
+			return installations.Upgrade(args[1:], version, getenv, output)
 		}
 		return shellCommand(args, getenv, output)
 	}

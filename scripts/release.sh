@@ -43,5 +43,5 @@ tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
   cd "$output"
   sha256sum "cfgm_${tag}_linux_amd64.tar.gz" > SHA256SUMS
 )
-cp scripts/install.sh "$output/install.sh"
+cp installations/install.sh "$output/install.sh"
 echo "Linux AMD64 release assets: $output"

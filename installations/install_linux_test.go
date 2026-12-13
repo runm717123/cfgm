@@ -1,6 +1,6 @@
 //go:build linux
 
-package release_test
+package installations_test
 
 import (
 	"os"
@@ -19,7 +19,7 @@ func TestLinuxInstaller(t *testing.T) {
 	const tag = "v1.2.3"
 	fixture := t.TempDir()
 	assets := filepath.Join(fixture, "release assets")
-	build := exec.Command("bash", "release.sh", tag, assets)
+	build := exec.Command("bash", "../scripts/release.sh", tag, assets)
 	if log, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build release: %v\n%s", err, log)
 	}
@@ -114,6 +114,10 @@ esac
 				version.Env = append(os.Environ(), "PATH="+binDir+":"+path)
 				if got, err := version.CombinedOutput(); err != nil || string(got) != "cfgm "+tag+"\n" {
 					t.Fatalf("installed command: %v, output %q", err, got)
+				}
+				upgrade := exec.Command(target, "upgrade", "unexpected")
+				if got, err := upgrade.CombinedOutput(); err == nil || string(got) != "cfgm: usage: cfgm upgrade\n" {
+					t.Fatalf("installed upgrade command: %v, output %q", err, got)
 				}
 				if test.onPath && strings.Contains(string(log), "first on PATH") {
 					t.Fatalf("unexpected PATH instruction:\n%s", log)

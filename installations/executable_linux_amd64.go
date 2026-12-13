@@ -1,4 +1,4 @@
-package linux
+package installations
 
 import (
 	"errors"
@@ -10,8 +10,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// UpgradeTarget matches the running executable against the user installation.
-func UpgradeTarget(home string) (string, os.FileInfo, error) {
+// upgradeTarget matches the running executable against the user installation.
+func upgradeTarget(home string) (string, os.FileInfo, error) {
 	if os.Geteuid() == 0 {
 		return "", nil, fmt.Errorf("run cfgm upgrade as your regular user without sudo")
 	}
@@ -41,8 +41,8 @@ func UpgradeTarget(home string) (string, os.FileInfo, error) {
 	return target, running, nil
 }
 
-// ReplaceExecutable stages the release beside the destination before renaming it.
-func ReplaceExecutable(target string, running os.FileInfo, binary io.Reader) error {
+// replaceExecutable stages the release beside the destination before renaming it.
+func replaceExecutable(target string, running os.FileInfo, binary io.Reader) error {
 	dir, err := os.Open(filepath.Dir(target))
 	if err != nil {
 		return err
