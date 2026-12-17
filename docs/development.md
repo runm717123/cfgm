@@ -16,6 +16,8 @@ go build -o cfgm ./cmd/cfgm
 
 An ordinary source build reports `cfgm dev`. Release builds inject the Git tag into `main.version` through linker flags. `--version` prints and exits without starting the TUI or loading configuration. Normal execution requires an interactive terminal and a regular user account.
 
+In this smoke-test branch only, `--version` fetches a dummy response before printing.
+
 Python 3 enables the Unix terminal-integration tests and measurement helper. It is not an application dependency. Linux packaging additionally requires Bash, GNU tar, gzip, and sha256sum.
 
 ## Validation details
