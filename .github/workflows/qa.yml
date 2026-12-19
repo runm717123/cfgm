@@ -2,6 +2,9 @@ name: cfgm QA
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
+      timezone: Asia/Jakarta
 
 permissions: {}
 

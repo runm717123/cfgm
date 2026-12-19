@@ -22,6 +22,10 @@ Python 3 enables the Unix terminal-integration tests and measurement helper. It 
 
 The suite includes catalog persistence, discovery, previews, search, editor handoff, filesystem watching, and real Unix terminal scenarios. The release tests check the Linux AMD64 archive, checksum, and installer assets. They inspect the static ELF executable and archive contents, reject invalid version tags and existing output directories, and run the binary by command name through `PATH` on an AMD64 host. The installer tests serve release assets from a local fixture to exercise installation and verify that download or checksum failures preserve an existing binary. Install Python 3 to exercise the PTY scenarios; tests skip those scenarios when it is unavailable.
 
+GitHub Actions triggers the [cfgm QA workflow](../.github/workflows/qa.yml)
+daily at 03:00 Western Indonesian Time (`Asia/Jakarta`). The repository owner
+can also trigger it manually on `master`.
+
 ## Security review
 
 A GitHub webhook triggers advisory security reviews for non-draft pull requests
