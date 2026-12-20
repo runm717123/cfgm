@@ -7,6 +7,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
+	"cfgm/internal/agentconfig"
 	"cfgm/internal/catalog"
 	"cfgm/internal/discovery"
 	"cfgm/internal/environment"
@@ -16,7 +17,9 @@ import (
 type Model struct {
 	Environment                *environment.Manager
 	LoadSystemEnvironment      func() (map[string]string, error)
-	EnvironmentOpen            bool
+	Mode                       ViewMode
+	ScanAgents                 func(context.Context) agentconfig.Result
+	agents                     agentBrowser
 	Env                        environmentView
 	Apps                       []discovery.Application
 	Catalog                    *catalog.Document
@@ -44,6 +47,7 @@ type Model struct {
 	ResultIndex                int
 	Preview                    files.Page
 	PageIndex, Scroll          int
+	inactiveFileViewport       fileViewport
 	Generation                 uint64
 	Selection                  uint64
 	Getenv                     func(string) string
@@ -66,8 +70,22 @@ func New(apps []discovery.Application, c *catalog.Document, diagnostics []string
 	home, _ := os.UserHomeDir()
 	return &Model{Apps: apps, Catalog: c, Diagnostics: diagnostics, Width: 100, Height: 30, Search: input, Getenv: os.Getenv, Home: home}
 }
-func (m *Model) Init() tea.Cmd { return tea.Batch(m.loadPreview(), m.startWatch(), m.startScan()) }
+func (m *Model) Init() tea.Cmd {
+	var agents tea.Cmd
+	if m.Mode == AIAgentConfiguration {
+		agents = m.startAgentScan()
+	}
+	return tea.Batch(m.loadPreview(), m.startWatch(), m.startScan(), agents)
+}
+
 func (m *Model) Selected() discovery.File {
+	if m.Mode == AIAgentConfiguration {
+		return m.agents.selection().file
+	}
+	return m.selectedConfiguration()
+}
+
+func (m *Model) selectedConfiguration() discovery.File {
 	if len(m.Apps) == 0 {
 		return discovery.File{}
 	}
@@ -84,6 +102,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.applySearch(msg)
 	case scanMsg:
 		return m, m.applyScan(msg)
+	case agentScanMsg:
+		return m, m.applyAgentScan(msg)
 	case configReadyMsg:
 		return m, m.configReady(msg)
 	case ConfigEditorDoneMsg:

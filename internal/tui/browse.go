@@ -22,6 +22,11 @@ type treeRow struct {
 	app, file int
 }
 
+// The active browser uses Model.Focus, PageIndex, and Scroll.
+type fileViewport struct {
+	focus, page, scroll int
+}
+
 func (m *Model) appExpanded(index int) bool {
 	return index == m.AppIndex || m.expandedApps[m.Apps[index].ID]
 }
@@ -63,9 +68,12 @@ func (m *Model) treeCursor() int {
 }
 
 func (m *Model) treeTop(height int) int {
-	cursor := m.treeCursor()
+	return treeViewportTop(m.treeStart, m.treeCursor(), height)
+}
+
+func treeViewportTop(current, cursor, height int) int {
 	// Leave blank space below the last row when a branch closes near the end.
-	return max(0, cursor-height+1, min(m.treeStart, cursor))
+	return max(0, cursor-height+1, min(current, cursor))
 }
 
 func (m *Model) visibleTreeRows(height int) []treeRow {
@@ -121,14 +129,38 @@ func (m *Model) anchorTreeApp(next, height int) {
 func (m *Model) selectTreeRow(row treeRow) tea.Cmd {
 	before := m.Selected()
 	m.setTreeSelection(row)
-	after := m.Selected()
-	if before.AppID != after.AppID || before.Path != after.Path {
-		return m.selectionChanged()
+	return m.refreshIfSelectionChanged(before)
+}
+
+func (m *Model) selectBrowseFile(target discovery.File) bool {
+	if target.Path == "" {
+		return false
 	}
-	return nil
+	if m.Mode == AIAgentConfiguration {
+		for i, row := range m.agents.rows {
+			if sameFileEntry(row.file, target) {
+				m.agents.openParents(i)
+				m.setAgentRow(i)
+				return true
+			}
+		}
+		return false
+	}
+	for a, app := range m.Apps {
+		for f, file := range app.Files {
+			if sameFileEntry(file, target) {
+				m.setTreeSelection(treeRow{app: a, file: f})
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (m *Model) moveTree(delta int) tea.Cmd {
+	if m.Mode == AIAgentConfiguration {
+		return m.moveAgentTree(delta)
+	}
 	next := m.treeCursor() + delta
 	if next < 0 {
 		return nil
@@ -149,6 +181,9 @@ func (m *Model) moveTreeApp(delta int) tea.Cmd {
 }
 
 func (m *Model) browseTreeLines(width, height int, focused bool) []string {
+	if m.Mode == AIAgentConfiguration {
+		return m.agentTreeLines(width, height, focused)
+	}
 	if len(m.Apps) == 0 {
 		return []string{"No configurations found", "Ctrl+O config"}
 	}
@@ -236,10 +271,14 @@ func (m *Model) browseUpdate(key string) (tea.Model, tea.Cmd) {
 	case "e":
 		return m, m.edit()
 	case "r":
+		if m.Mode == AIAgentConfiguration {
+			return m, m.startAgentScan()
+		}
 		return m, m.startScan()
 	case "?":
-		m.Dialog = "Diagnostics\n" + strings.Join(m.Diagnostics, "\n")
-		if len(m.Diagnostics) == 0 {
+		diagnostics := m.browseDiagnostics()
+		m.Dialog = "Diagnostics\n" + strings.Join(diagnostics, "\n")
+		if len(diagnostics) == 0 {
 			m.Dialog = "No diagnostics."
 		}
 	case "/":
@@ -271,14 +310,22 @@ func (m *Model) browseUpdate(key string) (tea.Model, tea.Cmd) {
 		}
 	case "h", "left":
 		if m.Focus == browseTreeFocus {
+			if m.Mode == AIAgentConfiguration {
+				return m, m.agentBranch(key)
+			}
 			if !m.treeOnApp && len(m.Apps) > 0 && len(m.Apps[m.AppIndex].Files) > 0 {
 				return m, m.selectTreeRow(treeRow{app: m.AppIndex, file: appRow})
 			}
 			return m, m.moveTreeApp(-1)
 		}
-	case "l", "right":
+	case "l", "right", "enter":
 		if m.Focus == browseTreeFocus {
-			return m, m.moveTreeApp(1)
+			if m.Mode == AIAgentConfiguration {
+				return m, m.agentBranch(key)
+			}
+			if key != "enter" {
+				return m, m.moveTreeApp(1)
+			}
 		}
 	case "j", "down":
 		if m.Focus == browsePreviewFocus {
@@ -294,4 +341,11 @@ func (m *Model) browseUpdate(key string) (tea.Model, tea.Cmd) {
 		return m, m.moveTree(-1)
 	}
 	return m, nil
+}
+
+func (m *Model) browseDiagnostics() []string {
+	if m.Mode == AIAgentConfiguration {
+		return m.agents.diagnostics
+	}
+	return m.Diagnostics
 }

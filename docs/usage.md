@@ -84,7 +84,7 @@ cfgm
 
 Use a single executable name or path, such as `code` or `/usr/bin/vim`. Shell commands with flags are unsupported.
 
-To change the editor while cfgm is open, press `Ctrl+T`, select **Session**, and edit or add `VISUAL`. Use **User** to save the preference for new shells with shell integration.
+To change the editor while cfgm is open, use `Ctrl+T` to reach **Environment Variables**, select **Session**, and edit or add `VISUAL`. Use **User** to save the preference for new shells with shell integration.
 
 ## Keyboard shortcuts
 
@@ -92,7 +92,7 @@ To change the editor while cfgm is open, press `Ctrl+T`, select **Session**, and
 |---|---|
 | Focus the configuration tree or preview | `1` or `2` |
 | Switch between the configuration tree and the preview | `Tab` or `Shift+Tab` |
-| Switch Configurations / Environment Variables | `Ctrl+T` while browsing |
+| Cycle Configurations / Environment Variables / AI Agent Configuration | `Ctrl+T` while browsing |
 | Move through the tree or scroll the focused preview | `j` / `k` or `↓` / `↑` |
 | Move to the parent app, or to the previous app when already on an app row | `h` or `←` in the tree |
 | Jump to the next app | `l` or `→` in the tree |
@@ -120,7 +120,7 @@ Narrow terminals show one pane at a time. Help can be opened while searching, pr
 
 ## Environment variables
 
-Press `Ctrl+T` to switch to **Environment Variables**. The three panels show scopes, variable names, and the selected variable's value and lifetime. Values are displayed directly. You can view variables and edit Session and User values without setting up shell integration.
+Use `Ctrl+T` to reach **Environment Variables**. The three panels show scopes, variable names, and the selected variable's value and lifetime. Values are displayed directly. You can view variables and edit Session and User values without setting up shell integration.
 
 - **Session** starts with the exported environment inherited by cfgm. Edits affect editors launched from cfgm. With shell integration, they also apply to the launching shell when cfgm exits successfully.
 - **User** saves variables to `~/.config/cfgm/environment.json` (or `$XDG_CONFIG_HOME/cfgm/environment.json`) with or without shell integration. Integration loads them automatically in new shells. Saving a user variable does not immediately change an already-running shell's session value.
@@ -138,6 +138,23 @@ Names use letters, digits, and underscores, starting with a letter or underscore
 Without integration, Session edits last only for the current cfgm process and its children. To reload saved User values into an existing shell, run `eval "$(command cfgm env-script bash)"` (use `zsh` for Zsh), or `command cfgm env-script fish | source` for Fish. Removing a User entry stops future exports from cfgm; unset or delete an already-exported Session value separately.
 
 User saves create an owner-only file atomically. If another writer changes it, reload with `r` before retrying. A malformed file is reported without overwriting it. Concurrent cfgm writes use an `environment.json.lock` directory; if cfgm was forcibly terminated during a save, remove that empty lock directory after checking that no writer is running.
+
+## AI agent configuration
+
+Use `Ctrl+T` to reach **AI Agent Configuration**. The left pane groups files by agent, scope, and type. Use `j` and `k` to move, `Enter` or the right arrow to expand a branch or move into it, and the left arrow to collapse a branch or move to its parent. Select a file to preview it. Use `/` to search the paths or contents in this view and `r` to discover files again.
+
+**Global** looks in `~/.claude` and `~/.codex`, using absolute `CLAUDE_CONFIG_DIR` and `CODEX_HOME` values when set. Codex also reads skills from `~/.agents/skills`. **Local** uses the exact launch folder. If you launch from `my-project/src`, its `.claude`, `.codex`, and `.agents/skills` paths are relative to `src`. When Global and Local overlap, the tree can show a file under both scopes. Search checks each path once.
+
+| Type | Claude Code | Codex |
+| --- | --- | --- |
+| Skills | `skills/<name>/SKILL.md` under the agent directory | `.agents/skills/<name>/SKILL.md` and the agent directory's `skills/<name>/SKILL.md` |
+| Instructions | `CLAUDE.md` in the agent directory or launch folder and `CLAUDE.local.md` in the launch folder | `AGENTS.md` and `AGENTS.override.md` in the agent directory or launch folder |
+| Settings | `settings.json` in the agent directory and `settings.local.json` in the Local agent directory | `config.toml` in the agent directory |
+| Plugins | Packages with `.claude-plugin/plugin.json` | Packages with `plugin.json` or `.codex-plugin/plugin.json` |
+
+Plugin discovery checks the launch folder, packages directly inside its `plugins` folder, and the agent directories' `plugins` and `plugins/cache` layouts. A Claude Code skill directory with a plugin manifest is shown as a plugin. A cached plugin can also appear when its README or bundled skills are present. Within a package you can preview manifests, `README.md`, and bundled `SKILL.md` files found on disk. Pressing `e` on a plugin file or `Ctrl+E` on its search result opens a read-only warning. The warning also applies to symlinks that resolve to a discovered plugin file. For other agent files, these shortcuts open the existing file in your editor.
+
+On a normal exit, cfgm remembers the current primary view for the next launch. It stores the choice in a `last-view` file beside its personal configuration.
 
 ## Search and previews
 

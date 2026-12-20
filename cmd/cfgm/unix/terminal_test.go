@@ -68,7 +68,11 @@ printf 'applications: []\n# saved by config editor\n' > "$1"
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := exec.Command(python, "-B", "testdata/terminal.py", binary, home, editor, scenario, roots.Catalog)
+	script := "testdata/terminal.py"
+	if scenario == "agentconfig" {
+		script = "testdata/agentconfig_terminal.py"
+	}
+	c := exec.Command(python, "-B", script, binary, home, editor, scenario, roots.Catalog)
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("PTY scenario %s: %v\n%s", scenario, err, out)
 	} else {

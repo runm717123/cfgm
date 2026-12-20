@@ -11,7 +11,7 @@ import (
 const shortcutHelp = `Configuration browser
 1 / 2  Focus the tree / preview
 Tab / Shift+Tab  Switch between tree and preview
-Ctrl+T  Switch Configurations / Environment Variables
+Ctrl+T  Cycle Configurations / Environment Variables / AI Agent Configuration
 j / k / ↑ / ↓  Move through the tree or scroll preview
 h / ←  Move to the parent app, then the previous app
 l / →  Jump to the next app in the tree
@@ -21,8 +21,8 @@ Mouse wheel  Move selection or scroll preview
 
 Actions
 /  Search
-e  Edit configuration
-r  Rescan configurations
+e  Edit the selected file
+r  Rescan the current view
 Ctrl+O  Open cfgm configuration
 
 General
@@ -31,6 +31,11 @@ Ctrl+K  Keyboard shortcuts
 Esc / q / Enter  Close dialog
 q  Quit browsing
 Ctrl+C  Quit from any screen
+
+AI Agent Configuration
+Enter / l / →  Expand a branch or select its first child
+h / ←  Collapse a branch or select its parent
+e / Ctrl+E  Plugin files are read-only
 
 Environment Variables
 1 / 2 / 3  Focus Scopes / Variables / Details

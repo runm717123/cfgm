@@ -34,6 +34,13 @@ func (m *Model) clickBrowse(point image.Point) tea.Cmd {
 	case point.In(tree):
 		m.Focus = browseTreeFocus
 		row := point.Y - tree.Min.Y - 1
+		if m.Mode == AIAgentConfiguration {
+			rows := m.agents.visibleWindow(tree.Dy() - 1)
+			if row >= 0 && row < len(rows) {
+				return m.clickAgentRow(rows[row])
+			}
+			return nil
+		}
 		rows := m.visibleTreeRows(tree.Dy() - 1)
 		if row >= 0 && row < len(rows) {
 			return m.selectTreeRow(rows[row])

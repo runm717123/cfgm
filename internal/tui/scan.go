@@ -73,7 +73,7 @@ func (m *Model) applyScan(msg scanMsg) tea.Cmd {
 		m.Scanning = false
 		return nil
 	}
-	selected := m.Selected()
+	selected := m.selectedConfiguration()
 	selectedApp := ""
 	if len(m.Apps) > 0 {
 		selectedApp = m.Apps[m.AppIndex].ID
@@ -109,11 +109,16 @@ func (m *Model) applyScan(msg scanMsg) tea.Cmd {
 		m.setCatalog(msg.Update.Catalog)
 	}
 	var commands []tea.Cmd
-	next := m.Selected()
-	if !m.Searching && (next.AppID != selected.AppID || next.Path != selected.Path) {
+	next := m.selectedConfiguration()
+	changed := !sameFileEntry(selected, next)
+	if m.Mode == AIAgentConfiguration {
+		if changed {
+			m.inactiveFileViewport.page, m.inactiveFileViewport.scroll = 0, 0
+		}
+	} else if !m.Searching && changed {
 		commands = append(commands, m.selectionChanged())
 	}
-	if m.Searching {
+	if m.Searching && m.Mode != AIAgentConfiguration {
 		commands = append(commands, m.startSearch(true))
 	}
 	if m.Scanning {
