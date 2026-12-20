@@ -1,0 +1,113 @@
+name: PR security review
+
+on:
+  pull_request_target:
+    branches: [master]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Number of the open PR targeting master
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: >-
+      github.run_attempt == '1' && github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request_target' && github.event.pull_request.draft == false &&
+        github.event.pull_request.head.repo.id == github.event.repository.id &&
+        (github.event.action != 'edited' || github.event.changes.base != null)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      id-token: write
+      pull-requests: read
+    steps:
+      - name: Queue advisory security review
+        shell: bash
+        env:
+          REVIEW_URL: ${{ vars.CFGM_PR_REVIEW_URL }}
+          PR_NUMBER: ${{ inputs.pr_number || github.event.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_READ_TOKEN: ${{ github.event_name == 'workflow_dispatch' && github.token || '' }}
+        run: |
+          python3 - <<'PY'
+          import http.client
+          import json
+          import os
+          import re
+          import time
+          from urllib.parse import urlencode, urlsplit
+
+          def request(url, method, token, extra_query=None):
+              target = urlsplit(url)
+              if target.scheme != 'https' or not target.hostname or target.username is not None or target.fragment:
+                  raise ValueError('Expected an HTTPS endpoint without embedded credentials')
+              query = '&'.join(filter(None, (target.query, extra_query)))
+              path = target.path or '/'
+              if query:
+                  path += '?' + query
+              conn = http.client.HTTPSConnection(target.hostname, target.port, timeout=10)
+              try:
+                  conn.request(method, path, headers={
+                      'Authorization': 'Bearer ' + token, 'User-Agent': 'cfgm-pr-review',
+                  })
+                  response = conn.getresponse()
+                  return response.status, json.load(response) if method == 'GET' and response.status == 200 else None
+              finally:
+                  conn.close()
+
+          def manual_pr_head(number):
+              repository = os.environ['GITHUB_REPOSITORY']
+              try:
+                  status, pr = request(f'https://api.github.com/repos/{repository}/pulls/{number}',
+                                       'GET', os.environ['PR_READ_TOKEN'])
+                  if status != 200:
+                      raise SystemExit(f'Could not read PR #{number} (HTTP {status}).')
+                  base, head = pr['base'], pr['head']
+                  if (pr['state'] != 'open' or pr['draft'] is not False or base['ref'] != 'master'
+                          or (head.get('repo') or {}).get('id') != base['repo']['id']):
+                      raise SystemExit('The PR must be open, non-draft, and target master from this repository.')
+                  return head['sha']
+              except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError):
+                  raise SystemExit(f'Could not resolve PR #{number}.') from None
+
+          if os.environ['GITHUB_REF'] != 'refs/heads/master':
+              raise SystemExit('Run PR security review from master.')
+          number = os.environ['PR_NUMBER']
+          if not re.fullmatch(r'[1-9][0-9]{0,9}', number) or int(number) >= 2**31:
+              raise SystemExit('Enter a valid PR number.')
+          if not os.environ['REVIEW_URL']:
+              raise SystemExit('The reviewer callback URL is not configured.')
+          head = (manual_pr_head(number) if os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch'
+                  else os.environ['PR_HEAD'])
+          if not isinstance(head, str) or not re.fullmatch(r'[0-9a-f]{40}', head):
+              raise SystemExit('Invalid PR head revision.')
+          try:
+              status, data = request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'], 'GET',
+                                     os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN'],
+                                     urlencode({'audience': f'cfgm-pr-review:{number}:{head}'}))
+              if status != 200 or not isinstance(data['value'], str) or not data['value']:
+                  raise ValueError('Missing workflow identity token')
+              token = data['value']
+          except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError):
+              raise SystemExit('Could not obtain a GitHub OIDC token.') from None
+
+          for attempt in range(3):
+              try:
+                  status, _ = request(os.environ['REVIEW_URL'], 'POST', token)
+              except (OSError, http.client.HTTPException):
+                  status = 0
+              except ValueError:
+                  raise SystemExit('Invalid reviewer callback URL.') from None
+              if status in (200, 202):
+                  print('The reviewer accepted the PR revision for processing.')
+                  break
+              if attempt == 2 or status not in (0, 408, 429, 500, 502, 503, 504):
+                  raise SystemExit(f'Reviewer dispatch failed (HTTP {status:03d}).')
+              time.sleep(attempt + 1)
+          PY

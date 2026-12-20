@@ -28,8 +28,11 @@ can also trigger it manually on `master`.
 
 ## Security review
 
-A GitHub webhook triggers advisory security reviews for non-draft pull requests
-from branches in this repository targeting `master`. The reviewer applies the
+[PR security review](../.github/workflows/pr-review.yml) queues advisory
+security reviews for non-draft pull requests from branches in this repository
+targeting `master`. To request a review manually, open the workflow in GitHub
+Actions, choose **Run workflow** on `master`, and enter an eligible open PR's
+number. The reviewer applies the
 [security policy](SECURITY.md) from the base revision and inspects the diff
 without running PR code. Findings may appear as inline comments but do not
 block merges. Binary, large, or unavailable diffs require manual review.
