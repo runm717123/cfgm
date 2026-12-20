@@ -47,9 +47,23 @@ func (m *Model) loadPreview() tea.Cmd {
 }
 func (m *Model) selectionChanged() tea.Cmd {
 	if !m.Searching {
-		m.PageIndex = 0
-		m.Scroll = 0
+		m.resetBrowsePreviewPosition()
 	}
 	m.Preview = files.Page{}
 	return tea.Batch(m.loadPreview(), m.startWatch())
+}
+
+func (m *Model) resetBrowsePreviewPosition() {
+	m.PageIndex, m.Scroll = 0, 0
+}
+
+func sameFileEntry(first, second discovery.File) bool {
+	return first.Path == second.Path && first.AppID == second.AppID
+}
+
+func (m *Model) refreshIfSelectionChanged(previous discovery.File) tea.Cmd {
+	if sameFileEntry(previous, m.Selected()) {
+		return nil
+	}
+	return m.selectionChanged()
 }

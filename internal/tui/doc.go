@@ -1,4 +1,4 @@
-// Package tui presents cfgm's configuration files and environment variables.
+// Package tui presents application files, environment variables, and AI agent files.
 //
 // Bubble Tea calls Model.Update when an event arrives and Model.View when it
 // needs to draw the terminal. Model holds the state shared by these two methods.
@@ -11,6 +11,7 @@
 // dialogs can appear above a screen without discarding its input or selection.
 //
 // Each screen keeps its own behavior: browse.go handles configuration browsing,
-// search.go handles file search, and environment.go handles variable browsing
-// and forms. mouse.go translates positions into selections within those screens.
+// agentconfig.go handles the agent tree, search.go handles file search, and
+// environment.go handles variable browsing and forms. mouse.go translates
+// positions into selections within those screens.
 package tui

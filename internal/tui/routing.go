@@ -32,7 +32,7 @@ func (m *Model) visibleScreen() screen {
 		return dialogScreen
 	case m.Searching:
 		return searchScreen
-	case m.EnvironmentOpen:
+	case m.Mode == EnvironmentVariables:
 		return environmentScreen
 	default:
 		return configurationScreen
@@ -87,7 +87,7 @@ func (m *Model) routeInput(msg tea.Msg) (tea.Model, tea.Cmd) {
 	default:
 		// Preserve delivery of paste and cursor messages to the underlying input,
 		// including while help is open. These are not keyboard shortcuts.
-		if m.EnvironmentOpen {
+		if m.Mode == EnvironmentVariables {
 			return m.environmentUpdate(msg)
 		}
 		if m.Searching {
@@ -119,7 +119,7 @@ func (m *Model) keyUpdate(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	// Environment forms and delete confirmations capture shortcuts before
 	// Ctrl+O or dialogs. Help and global quit remain available above them.
-	if m.EnvironmentOpen && (m.Env.Form != nil || m.Env.Deleting != nil) {
+	if m.Mode == EnvironmentVariables && (m.Env.Form != nil || m.Env.Deleting != nil) {
 		return m.environmentUpdate(msg)
 	}
 	if key == "ctrl+o" {
@@ -137,11 +137,7 @@ func (m *Model) keyUpdate(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// View switching is available in browsing, after overlays and search have
 	// had a chance to consume the key.
 	if key == "ctrl+t" {
-		m.EnvironmentOpen = !m.EnvironmentOpen
-		if m.EnvironmentOpen && m.Environment == nil {
-			m.Dialog = "Environment variable management is available on Linux AMD64."
-		}
-		return m, nil
+		return m, m.nextView()
 	}
 	if current == environmentScreen {
 		return m.environmentUpdate(msg)
@@ -169,7 +165,7 @@ func (m *Model) mouseEnabled() bool {
 	}
 	// Environment controls are keyboard-only; help and dialogs above them
 	// still support mouse scrolling.
-	if m.EnvironmentOpen && !m.HelpOpen && m.Dialog == "" {
+	if m.Mode == EnvironmentVariables && !m.HelpOpen && m.Dialog == "" {
 		return false
 	}
 	return true

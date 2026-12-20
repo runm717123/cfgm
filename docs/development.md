@@ -46,6 +46,7 @@ Run the review automation tests with `python3 -B -m unittest discover -s scripts
 | [cmd/cfgm](../cmd/cfgm) | CLI startup, version reporting, and application integration tests |
 | [internal/catalog](../internal/catalog) | Definition loading, personal settings, discovery defaults, validation, and catalog saves |
 | [internal/discovery](../internal/discovery) | Candidate merging, directory scans, ownership, and progress updates |
+| [internal/agentconfig](../internal/agentconfig) | File-based Claude Code and Codex discovery and plugin file classification |
 | [internal/files](../internal/files) | File access, preview reads, content search, editor handoff, and watches |
 | [internal/environment](../internal/environment) | Session state, persistent user variables, and literal Bash/Zsh/Fish shell integration |
 | [internal/tui](../internal/tui) | Models, views, keyboard flows, and asynchronous UI updates |
@@ -74,6 +75,8 @@ Shared filters and exclusions are defined in [internal/catalog/discovery.go](../
 Catalog saves preserve unrelated YAML records, including advanced discovery settings. They compare the on-disk snapshot before publishing a staged write. Existing Unix modes are preserved; newly created catalogs are owner-only. Keep file discovery, preview, and search read-only; editor handoff receives the original absolute path as one argument.
 
 Preview reads are bounded to 32 KiB pages. Content search reads beyond the preview page and has no line-length cutoff. Only the selected file and its resolved target are watched, with a one-second recovery check. Preserve scan cancellation and rejection of stale generations when changing asynchronous work.
+
+The agent view uses its own scan and reuses the file preview, watch, search, and editor paths. Keep discovery tied to the startup home and working directory, and mark plugin file entries read-only in the agent view. [Supported agent file layouts](usage.md#ai-agent-configuration)
 
 ## Environment variables
 

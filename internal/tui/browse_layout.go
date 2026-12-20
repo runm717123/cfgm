@@ -314,11 +314,19 @@ func (m *Model) browseLayout() string {
 	if file.Path != "" {
 		previewTitle += " · " + previewFormat(file.Path, file.AppID)
 	}
+	treeTitle := "Configuration tree"
+	statusText := m.scanStatus()
+	incomplete := m.ScanProgress.Incomplete()
+	if m.Mode == AIAgentConfiguration {
+		treeTitle = "Agent configuration tree"
+		statusText = m.agentScanStatus()
+		incomplete = false
+	}
 	panels := []struct {
 		title string
 		rows  []string
 	}{
-		{"Configuration tree", m.browseTreeLines(widths[browseTreeFocus]-2, height-1, treeFocused)},
+		{treeTitle, m.browseTreeLines(widths[browseTreeFocus]-2, height-1, treeFocused)},
 		{previewTitle, preview},
 	}
 	var rendered []string
@@ -331,17 +339,18 @@ func (m *Model) browseLayout() string {
 			rendered = append(rendered, renderBrowsePane(title, panel.rows, widths[i], height))
 		}
 	}
-	status := singleLine(m.scanStatus())
+	status := singleLine(statusText)
+	diagnostics := m.browseDiagnostics()
 	color := browseMuted
-	if m.ScanProgress.Incomplete() || len(m.Diagnostics) > 0 {
+	if incomplete || len(diagnostics) > 0 {
 		color = lipgloss.Color("#e0af68")
 		if status == "" {
 			status = "Diagnostics available"
 		}
 		status = "▲ " + status
 	}
-	if len(m.Diagnostics) > 0 && !m.ScanProgress.Incomplete() {
-		status += fmt.Sprintf(" · %s (%d diagnostics; ? view all)", singleLine(m.Diagnostics[0]), len(m.Diagnostics))
+	if len(diagnostics) > 0 && !incomplete {
+		status += fmt.Sprintf(" · %s (%d diagnostics; ? view all)", singleLine(diagnostics[0]), len(diagnostics))
 	}
 	status = lipgloss.NewStyle().Foreground(color).Render(status)
 	title := accent("cfgm")

@@ -16,7 +16,7 @@ func TestEnvironmentFormKeepsInputWhileHelpOpensAndCloses(t *testing.T) {
 	envKey(m, 'a')
 	envKey(m, 'o', tea.ModCtrl)
 	envKey(m, 't', tea.ModCtrl)
-	if m.OpeningConfig || !m.EnvironmentOpen || m.Env.Form == nil {
+	if m.OpeningConfig || m.Mode != EnvironmentVariables || m.Env.Form == nil {
 		t.Fatal("global shortcuts interrupted the environment form")
 	}
 	envKey(m, 'k', tea.ModCtrl)
@@ -41,11 +41,11 @@ func TestEnvironmentDeleteConfirmationKeepsItsShortcutPriority(t *testing.T) {
 	}
 	envKey(m, 'o', tea.ModCtrl)
 	envKey(m, 't', tea.ModCtrl)
-	if m.OpeningConfig || !m.EnvironmentOpen || m.Env.Deleting == nil {
+	if m.OpeningConfig || m.Mode != EnvironmentVariables || m.Env.Deleting == nil {
 		t.Fatal("global shortcuts interrupted delete confirmation")
 	}
 	envKey(m, 'q')
-	if m.Env.Deleting != nil || !m.EnvironmentOpen {
+	if m.Env.Deleting != nil || m.Mode != EnvironmentVariables {
 		t.Fatal("q did not cancel only the delete confirmation")
 	}
 }
@@ -99,7 +99,7 @@ func TestOpeningConfigBlocksInputButAllowsHelp(t *testing.T) {
 		t.Fatal("q interrupted config opening")
 	}
 	m.Update(tea.KeyPressMsg{Code: 't', Mod: tea.ModCtrl})
-	if m.EnvironmentOpen {
+	if m.Mode == EnvironmentVariables {
 		t.Fatal("view switching interrupted config opening")
 	}
 }
@@ -120,7 +120,7 @@ func TestDialogMouseScrollingDoesNotReachEnvironmentOrConfigurations(t *testing.
 		t.Fatal("dialog click reached the underlying configuration view")
 	}
 	envKey(m, 'q')
-	if m.Dialog != "" || m.DialogScroll != 0 || !m.EnvironmentOpen || m.View().MouseMode != tea.MouseModeNone {
+	if m.Dialog != "" || m.DialogScroll != 0 || m.Mode != EnvironmentVariables || m.View().MouseMode != tea.MouseModeNone {
 		t.Fatal("dismissing the dialog did not restore environment input rules")
 	}
 }

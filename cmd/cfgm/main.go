@@ -53,12 +53,23 @@ func run(args []string, getenv func(string) string, input io.Reader, output io.W
 	if m.Environment != nil {
 		m.Environment.Integrated = sessionFile != nil
 	}
+	var viewState string
+	if m.ScanAgents != nil {
+		viewState = filepath.Join(filepath.Dir(m.Catalog.Path), "last-view")
+		m.Mode = loadLastView(viewState)
+	}
+	startingView := m.Mode
 	_, err = tea.NewProgram(m, tea.WithInput(input), tea.WithOutput(output)).Run()
 	if err == nil && sessionFile != nil && m.Environment != nil {
 		var script string
 		script, err = m.Environment.SessionScript(options.shell)
 		if err == nil {
 			_, err = io.WriteString(sessionFile, script)
+		}
+	}
+	if err == nil && viewState != "" && startingView != m.Mode {
+		if viewErr := saveLastView(viewState, m.Mode); viewErr != nil {
+			fmt.Fprintf(output, "cfgm: %v\n", viewErr)
 		}
 	}
 	return err
@@ -87,6 +98,7 @@ func newBrowser(getenv func(string) string) (*tui.Model, error) {
 	m.Getenv = getenv
 	m.Home = roots.Home
 	configureEnvironment(m, filepath.Join(filepath.Dir(roots.Catalog), "environment.json"))
+	configureAgentBrowser(m, roots.Home, getenv)
 	m.Rescan = func(ctx context.Context, emit func(discovery.Update)) {
 		scanRoots, err := platform.Resolve(getenv)
 		if err != nil {

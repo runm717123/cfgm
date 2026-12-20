@@ -22,16 +22,26 @@ func (m *Model) environmentWidths() [3]int {
 }
 
 func (m *Model) viewTabs(width int) string {
-	labels := [2]string{"Configurations", "Environment Variables"}
+	labels := []string{"Configurations", "Environment Variables"}
 	hint := "  Ctrl+T view"
+	if m.ScanAgents != nil {
+		labels = append(labels, "AI Agent Configuration")
+		if width < 79 {
+			labels = []string{"Configs", "Env Vars", "AI Agents"}
+		}
+	}
 	if width < 56 {
-		labels = [2]string{"Configs", "Env Vars"}
 		hint = " ^T"
+		if m.ScanAgents == nil {
+			labels = []string{"Configs", "Env Vars"}
+		} else if width < 37 {
+			labels = []string{"Config", "Env", "Agents"}
+		}
 	}
 	var tabs []string
 	for i, label := range labels {
 		style := lipgloss.NewStyle().Foreground(browseMuted).Background(panelBackground)
-		if (i == 1) == m.EnvironmentOpen {
+		if ViewMode(i) == m.Mode {
 			style = style.Foreground(browseAccent).Bold(true).Background(selectionBackground)
 		}
 		tabs = append(tabs, style.Render(" "+label+" "))

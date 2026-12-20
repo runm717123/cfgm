@@ -19,6 +19,7 @@ type File struct {
 	AppID, Path string
 	Sources     []Source
 	Reason      string
+	ReadOnly    bool
 }
 
 func (f File) HasSource(source Source) bool {

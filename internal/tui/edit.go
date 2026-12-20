@@ -39,10 +39,22 @@ func (m *Model) editorGetenv(name string) string {
 	return m.Getenv(name)
 }
 func (m *Model) edit() tea.Cmd {
-	if m.currentFile().Path == "" {
+	file := m.currentFile()
+	if file.Path == "" {
 		return nil
 	}
-	return tea.ExecProcess(m.EditorCommand(), func(err error) tea.Msg { return EditorDoneMsg{err} })
+	if m.Mode == AIAgentConfiguration {
+		access := files.Inspect(file.Path)
+		if file.ReadOnly || m.agents.pluginTargets[access.Target] {
+			m.Dialog = "Plugin files are read-only in cfgm."
+			return nil
+		}
+		if access.Status != files.Available {
+			m.Dialog = fmt.Sprintf("Cannot edit %s: %s. Press r to rescan.", file.Path, access.Status)
+			return nil
+		}
+	}
+	return tea.ExecProcess(m.editorCommandForPath(file.Path), func(err error) tea.Msg { return EditorDoneMsg{err} })
 }
 func (m *Model) editorDone(msg EditorDoneMsg) tea.Cmd {
 	if msg.Err != nil {
@@ -86,6 +98,10 @@ func (m *Model) Close() {
 	if m.cancelScan != nil {
 		m.cancelScan()
 		m.cancelScan = nil
+	}
+	if m.agents.cancel != nil {
+		m.agents.cancel()
+		m.agents.cancel = nil
 	}
 }
 func (m *Model) stopWatch() {

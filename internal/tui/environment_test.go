@@ -69,7 +69,7 @@ func TestEnvironmentViewPreservesConfigurationSelectionAndSearch(t *testing.T) {
 		t.Fatal("copy did not use the selected raw value")
 	}
 	envKey(m, 't', tea.ModCtrl)
-	if m.EnvironmentOpen || m.Focus != 1 || m.FileIndex != 1 {
+	if m.Mode != Configurations || m.Focus != 1 || m.FileIndex != 1 {
 		t.Fatal("switching views lost configuration selection")
 	}
 	envKey(m, 't', tea.ModCtrl)

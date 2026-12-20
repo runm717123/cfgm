@@ -78,14 +78,11 @@ func (m *Model) startSearch(preserveSelection bool) tea.Cmd {
 		return nil
 	}
 	var candidates []discovery.File
-	seen := map[string]bool{}
-	for _, app := range m.Apps {
-		for _, file := range app.Files {
-			key := platform.PathKey(file.Path)
-			if !seen[key] {
-				candidates = append(candidates, file)
-				seen[key] = true
-			}
+	if m.Mode == AIAgentConfiguration {
+		candidates = m.agents.files
+	} else {
+		for _, app := range m.Apps {
+			candidates = append(candidates, app.Files...)
 		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -95,10 +92,16 @@ func (m *Model) startSearch(preserveSelection bool) tea.Cmd {
 	return func() tea.Msg {
 		result := searchMsg{Generation: generation}
 		var failures []string
+		seen := make(map[string]bool)
 		for _, file := range candidates {
 			if ctx.Err() != nil {
 				return result
 			}
+			key := platform.PathKey(file.Path)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
 			if mode == PathnameSearch {
 				if expression.MatchString(file.Path) || expression.MatchString(searchPath(file.Path, home)) {
 					result.Results = append(result.Results, SearchResult{File: file})
@@ -195,21 +198,12 @@ func (m *Model) searchUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+e":
 			return m, m.edit()
 		case "enter":
-			result := m.searchSelection()
-			if result.File.Path == "" {
+			if !m.selectBrowseFile(m.searchSelection().File) {
 				return m, nil
 			}
-			for a, app := range m.Apps {
-				for f, file := range app.Files {
-					if file.AppID == result.File.AppID && file.Path == result.File.Path {
-						m.setTreeSelection(treeRow{app: a, file: f})
-						m.Focus = browseTreeFocus
-						m.leaveSearch()
-						return m, m.selectionChanged()
-					}
-				}
-			}
-			return m, nil
+			m.Focus = browseTreeFocus
+			m.leaveSearch()
+			return m, m.selectionChanged()
 		}
 	}
 	previous := m.Search.Value()

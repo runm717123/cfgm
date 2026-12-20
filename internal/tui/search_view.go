@@ -208,7 +208,11 @@ func (m *Model) searchView() string {
 		panels = lipgloss.JoinHorizontal(lipgloss.Top, results, " ", preview)
 	}
 	footer := rootStyle.Foreground(browseMuted).Render(clipLines("Tab mode · ↑/↓ move · Enter open · Ctrl+E edit · Esc back", inner))
-	title := rootStyle.Render(clipLines("Config Manager / Global Search", inner))
+	titleText := "Config Manager / Global Search"
+	if m.Mode == AIAgentConfiguration {
+		titleText = "AI Agent Configuration / Search"
+	}
+	title := rootStyle.Render(clipLines(titleText, inner))
 	if layout.framed {
 		blank := rootStyle.Render("")
 		body := title + "\n" + blank + "\n" + input + "\n" + status + "\n" + panels + "\n" + blank + "\n" + footer

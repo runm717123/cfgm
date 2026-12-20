@@ -1,14 +1,16 @@
 # cfgm
 
-Find, search, and edit application configurations from one terminal.
+Browse and edit application configurations, environment variables, and AI agent files from one terminal.
 
 [Releases](https://github.com/runm717123/cfgm/releases) · [Usage guide](docs/usage.md) · [Report an issue](https://github.com/runm717123/cfgm/issues)
 
 ## Overview
 
-cfgm discovers configuration files in your user directories and groups them by application. Browse the tree, preview files with syntax highlighting, search paths or contents with regular expressions, and open files in your preferred editor.
+![cfgm Configurations view with an application tree and a syntax-highlighted TOML preview](docs/cfgm-screenshot.png)
 
-![cfgm configuration tree with a syntax-highlighted TOML preview](docs/cfgm-screenshot.png)
+![cfgm Environment Variables view showing fictional User variables and a sample API URL](docs/cfgm-environment-screenshot.png)
+
+![cfgm AI Agent Configuration view showing Claude Code and Codex in the tree and a sample Codex skill in the preview pane](docs/cfgm-agent-configuration-screenshot.png)
 
 ## Installation
 
@@ -46,6 +48,29 @@ Run `cfgm setup` to set up Bash, Zsh, or Fish. Review the proposed change, resta
 
 Shell integration applies Session edits to your launching shell when cfgm exits successfully and loads saved User variables in new shells. For manual setup, Nix/Home Manager, or setup options, see the [shell integration guide](docs/usage.md#shell-integration).
 
+## Views
+
+### Configurations
+
+cfgm discovers configuration files in your user directories and groups them by application. Browse the tree, preview files with syntax highlighting, search paths or contents with regular expressions, and open files in your preferred editor.
+
+### Environment Variables
+
+View, search, copy, and edit environment variables. Values are displayed directly.
+
+- **Session** shows the exported environment inherited by cfgm and any changes made during this run.
+- **User** contains persistent variables managed by cfgm.
+- **System** shows read-only assignments from `/etc/environment`.
+- **All variables** lists entries from each scope separately.
+
+Press `/` to filter by name, `a` to add, `e` to edit, `d` to delete, or `c` to copy. See [environment variable usage](docs/usage.md#environment-variables) for scope behavior and editing details.
+
+### AI Agent Configuration
+
+Browse existing Claude Code and Codex skills, instructions, settings, and plugin files. **Global** reads your user-level files. **Local** starts in the exact folder where you ran cfgm. Preview or search the files, and press `e` to edit skills, instructions, and settings. Plugin files are read-only in this view. Discovery works from files on disk, including files left behind after an agent is uninstalled.
+
+See [AI agent configuration usage](docs/usage.md#ai-agent-configuration) for discovery locations.
+
 ## Keyboard shortcuts
 
 | Action | Keys |
@@ -55,23 +80,10 @@ Shell integration applies Session edits to your launching shell when cfgm exits 
 | Search paths or contents | `/`, then `Tab` to switch modes |
 | Edit the selected file using `VISUAL` or `EDITOR` | `e` |
 | Open cfgm settings or rescan | `Ctrl+O` / `r` |
-| Switch between configurations and environment variables | `Ctrl+T` |
+| Cycle through Configurations, Environment Variables, and AI Agent Configuration | `Ctrl+T` |
 | Show all shortcuts | `Ctrl+K` |
 
-See the [full shortcut list](docs/usage.md#keyboard-shortcuts) and [mouse controls](docs/usage.md#mouse-controls).
-
-## Environment variables
-
-Press `Ctrl+T` to view, search, copy, or edit environment variables. Values are displayed directly.
-
-- **Session** shows the exported environment inherited by cfgm and any changes made during this run.
-- **User** contains persistent variables managed by cfgm.
-- **System** shows read-only assignments from `/etc/environment`.
-- **All variables** lists entries from each scope separately.
-
-![cfgm Environment Variables view showing fictional User variables and a sample API URL](docs/cfgm-environment-screenshot.png)
-
-Press `/` to filter by name, `a` to add, `e` to edit, `d` to delete, or `c` to copy. See [environment variable usage](docs/usage.md#environment-variables) for scope behavior and editing details.
+cfgm remembers the primary view when you quit. See the [full shortcut list](docs/usage.md#keyboard-shortcuts) and [mouse controls](docs/usage.md#mouse-controls).
 
 ## Documentation
 

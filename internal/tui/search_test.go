@@ -71,6 +71,25 @@ func TestPathnameSearchUsesRegexAndPathsRatherThanApplicationLabels(t *testing.T
 	}
 }
 
+func TestAgentSearchListsAFileOnceWhenScopesOverlap(t *testing.T) {
+	m := searchFixture(t)
+	m.Mode = AIAgentConfiguration
+	path := m.Apps[0].Files[0].Path
+	m.agents.files = []discovery.File{
+		{AppID: "codex/global", Path: path},
+		{AppID: "codex/local", Path: path},
+	}
+	completeSearch(t, m, "config")
+	if result := m.searchSelection(); len(m.SearchResults) != 1 || result.File.Path != path {
+		t.Fatalf("pathname results: %+v", m.SearchResults)
+	}
+	m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	completeSearch(t, m, "model")
+	if result := m.searchSelection(); len(m.SearchResults) != 1 || result.File.Path != path || result.Line != 1 {
+		t.Fatalf("content results: %+v", m.SearchResults)
+	}
+}
+
 func TestContentSearchMatchesReferenceGroupingPreviewAndKeyboard(t *testing.T) {
 	m := searchFixture(t)
 	m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
